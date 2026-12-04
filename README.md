@@ -1,4 +1,5 @@
 [![Stand With Ukraine](https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/badges/StandWithUkraine.svg)](https://github.com/vshymanskyy/StandWithUkraine/blob/main/docs/README.md)
+<br><a href="https://commons.wikimedia.org/wiki/File:Flag_of_Portugal.svg"><img src="https://upload.wikimedia.org/wikipedia/commons/5/5c/Flag_of_Portugal.svg" alt="Portuguese flag" width="36" height="24"></a> **Stand with Portugal**
 # Position Sizer
 
 The Position Sizer expert advisor for MT4 and MT5 by EarnForex.com.
@@ -16,3 +17,4 @@ A very detailed description of the expert advisor and its functions can be found
 Installation instructions: https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/#Installation
 
 All sorts of contributions are welcome!
+
