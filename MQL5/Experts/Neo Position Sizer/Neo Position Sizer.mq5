@@ -205,6 +205,7 @@ input group "Neo Position Sizer: Telegram signals"
 input bool EnableTelegramSignals = false; // Enable Telegram signal intake (disabled by default).
 input long TelegramAllowedChatId = 0; // Private Telegram chat ID permitted to send signals.
 input int TelegramPollSeconds = 3; // Poll interval in seconds when Telegram intake is enabled.
+input bool AllowTelegramTrading = false; // Allow placing trades from Telegram (PC Trade button keeps working).
 
 CPositionSizeCalculator* ExtDialog;
 
@@ -227,6 +228,49 @@ bool PositionSizerTelegramActive=false;
 long PositionSizerTelegramOffset=0;
 ulong NextPositionSizerTelegramPoll=0; // GetTickCount64() milliseconds: keeps running when the market is closed, unlike TimeCurrent().
 string PositionSizerTelegramToken="";
+// Telegram trade control: only the latest message's buttons work.
+long TelegramActiveMessageId=0;       // Telegram message carrying the live buttons.
+long TelegramActiveKey=0;             // Key embedded in that message's callback data.
+long TelegramNextKey=(long)GetTickCount64(); // Fresh keys after a restart, so old buttons are stale.
+bool TelegramAwaitingConfirm=false;
+string TelegramPendingSwitchText="", TelegramPendingSwitchSymbol="";
+
+bool TelegramTradingOn()
+{
+    return PositionSizerTelegramActive && AllowTelegramTrading;
+}
+
+long TelegramReply(const string text,const string keyboard_json="")
+{
+    if(!PositionSizerTelegramActive) return 0;
+    string error="";
+    long message_id=SendTelegramMessage(PositionSizerTelegramToken,TelegramAllowedChatId,text,keyboard_json,error);
+    if(message_id==0) Print("Telegram reply failed: ",error);
+    return message_id;
+}
+
+void TelegramClearActiveButtons()
+{
+    if(TelegramActiveMessageId>0) ClearTelegramButtons(PositionSizerTelegramToken,TelegramAllowedChatId,TelegramActiveMessageId);
+    TelegramActiveMessageId=0; TelegramActiveKey=0; TelegramAwaitingConfirm=false;
+}
+
+// Sends text with two buttons and makes it the only message whose buttons work.
+void TelegramOffer(const string text,const string label1,const string action1,const string label2,const string action2)
+{
+    TelegramClearActiveButtons();
+    long key=++TelegramNextKey;
+    long message_id=TelegramReply(text,TelegramKeyboard(label1,BuildTelegramCallbackData(action1,key),
+                                                         label2,BuildTelegramCallbackData(action2,key)));
+    if(message_id>0) { TelegramActiveMessageId=message_id; TelegramActiveKey=key; }
+}
+
+// A rejected signal reports to the status line and, for Telegram signals, back to the chat.
+void SignalRejected(const string message,const string source)
+{
+    SetPositionSizerSignalStatus(message,true);
+    if(source=="Telegram") TelegramReply(message);
+}
 
 void SetPositionSizerSignalStatus(const string message,const bool error=false)
 {
@@ -235,21 +279,63 @@ void SetPositionSizerSignalStatus(const string message,const bool error=false)
     ChartRedraw();
 }
 
-void SaveChartSwitchSignal(const string text)
+// The draft keeps the source on line 1 and the signal on line 2, so a Telegram signal is re-applied as Telegram.
+void SaveChartSwitchSignal(const string text,const string source)
 {
     FolderCreate("PositionSizer");
     int handle=FileOpen("PositionSizer\\signal_switch_draft.txt",FILE_WRITE|FILE_TXT|FILE_ANSI);
     if(handle==INVALID_HANDLE) { SetPositionSizerSignalStatus("Could not save signal for chart switch.",true); return; }
-    FileWriteString(handle,text); FileFlush(handle); FileClose(handle);
+    FileWriteString(handle,source+"\n"+text); FileFlush(handle); FileClose(handle);
 }
 
-string LoadChartSwitchSignal()
+string LoadChartSwitchSignal(string &source)
 {
+    source="";
     int handle=FileOpen("PositionSizer\\signal_switch_draft.txt",FILE_READ|FILE_TXT|FILE_ANSI);
     if(handle==INVALID_HANDLE) return "";
-    string text=FileReadString(handle); FileClose(handle);
+    source=FileReadString(handle); string text=FileReadString(handle); FileClose(handle);
     FileDelete("PositionSizer\\signal_switch_draft.txt");
     return text;
+}
+
+bool SwitchChartForSignal(const string text,const string source,const string resolved)
+{
+    SaveChartSwitchSignal(text,source);
+    if(!ChartSetSymbolPeriod(ChartID(),resolved,PERIOD_CURRENT))
+      { FileDelete("PositionSizer\\signal_switch_draft.txt"); SignalRejected("MT5 could not switch the chart symbol.",source); return false; }
+    SetPositionSizerSignalStatus("Chart changing to "+resolved+". The signal will be reviewed again after the chart loads.");
+    if(source=="Telegram") TelegramReply("Switching the chart to "+resolved+"...");
+    return true;
+}
+
+// Order type the panel will use, as named in reviews: Instant, or the Limit/Stop the entry implies.
+string TelegramOrderName(const bool buy)
+{
+    if(sets.EntryType==Instant) return SuggestedOrderName(SIGNAL_ORDER_INSTANT,buy);
+    if(sets.EntryType==StopLimit) return (buy ? "Buy Stop Limit" : "Sell Stop Limit");
+    PositionSizerSignal signal; ZeroMemory(signal); signal.buy=buy; signal.entry=sets.EntryLevel;
+    MqlTick tick; string reason="";
+    if(!SymbolInfoTick(SymbolForTrading,tick)) return (buy ? "Buy Pending" : "Sell Pending");
+    return SuggestedOrderName(RecommendPositionSizerEntryType(signal,tick,SymbolInfoDouble(SymbolForTrading,SYMBOL_TRADE_TICK_SIZE),reason),buy);
+}
+
+string TelegramPanelSummary()
+{
+    bool buy=(sets.TradeDirection==Long);
+    int count=(sets.TakeProfitLevel>0 ? MathMax(1,sets.TakeProfitsNumber) : 0);
+    double targets[]; ArrayResize(targets,MathMax(count,1));
+    for(int i=0;i<count;i++) targets[i]=(i==0 ? sets.TakeProfitLevel : (i<ArraySize(sets.TP) ? sets.TP[i] : 0));
+    return BuildTelegramTradeSummary(SymbolForTrading,buy,TelegramOrderName(buy),_Digits,sets.EntryLevel,sets.StopLossLevel,
+                                     targets,count,sets.Risk,OutputRiskMoney,AccountCurrency,OutputPositionSize,LotStep_digits,
+                                     TelegramTradingOn());
+}
+
+// Replies with the panel's current sizing; with Telegram trading on, it carries Trade/Cancel buttons.
+void SendTelegramSummary()
+{
+    if(!PositionSizerTelegramActive) return;
+    if(TelegramTradingOn()) TelegramOffer(TelegramPanelSummary(),"Trade","trade","Cancel","cancel");
+    else { TelegramClearActiveButtons(); TelegramReply(TelegramPanelSummary()); }
 }
 
 // The panel re-reads Entry, SL and TP from the chart lines on every recalculation
@@ -285,27 +371,40 @@ void LoadPositionSizerSignalLevels(const PositionSizerSignal &signal,const Posit
 
 bool ApplyPositionSizerSignalText(const string text,const string source)
 {
+    // With Telegram trading on, a Telegram signal is reviewed in the chat: no MT5 popup may freeze the EA.
+    bool chat_review=(source=="Telegram" && TelegramTradingOn());
     PositionSizerSignal signal; string error="";
-    if(!ParsePositionSizerSignal(text,signal,error)) { SetPositionSizerSignalStatus("Signal rejected: "+error,true); return false; }
+    if(!ParsePositionSizerSignal(text,signal,error)) { SignalRejected("Signal rejected: "+error,source); return false; }
     string resolved=""; bool ambiguous=false;
     if(!ResolvePositionSizerSignalSymbol(signal.symbol,resolved,ambiguous))
-      { SetPositionSizerSignalStatus((ambiguous ? "Signal symbol is ambiguous at this broker.":"Signal symbol was not found in Market Watch."),true); return false; }
+      { SignalRejected((ambiguous ? "Signal symbol is ambiguous at this broker.":"Signal symbol was not found in Market Watch."),source); return false; }
     if(TradeSymbol!="" && resolved!=TradeSymbol)
-      { SetPositionSizerSignalStatus("TradeSymbol is set to "+TradeSymbol+"; this signal resolves to "+resolved+". No values were changed.",true); return false; }
+      { SignalRejected("TradeSymbol is set to "+TradeSymbol+"; this signal resolves to "+resolved+". No values were changed.",source); return false; }
     if(resolved!=_Symbol)
       {
        string prompt=BuildPositionSizerChartMismatchPrompt(resolved,_Symbol);
+       if(chat_review)
+         {
+          TelegramPendingSwitchText=text; TelegramPendingSwitchSymbol=resolved;
+          TelegramOffer(prompt,"Switch chart","switch","Cancel","cancel");
+          SetPositionSizerSignalStatus("Telegram signal is for "+resolved+"; waiting for Switch chart in Telegram.");
+          return false;
+         }
        if(MessageBox(prompt,"Neo Position Sizer",MB_YESNO|MB_ICONQUESTION)!=IDYES)
          { SetPositionSizerSignalStatus("Chart switch cancelled. No values were changed."); return false; }
-       SaveChartSwitchSignal(text);
-       if(!ChartSetSymbolPeriod(ChartID(),resolved,PERIOD_CURRENT))
-         { FileDelete("PositionSizer\\signal_switch_draft.txt"); SetPositionSizerSignalStatus("MT5 could not switch the chart symbol.",true); return false; }
-       SetPositionSizerSignalStatus("Chart changing to "+resolved+". The signal will be reviewed again after the chart loads.");
+       SwitchChartForSignal(text,source,resolved);
        return false;
       }
-    MqlTick tick; if(!SymbolInfoTick(SymbolForTrading,tick)) { SetPositionSizerSignalStatus("Could not read the live quote; no values were changed.",true); return false; }
+    MqlTick tick; if(!SymbolInfoTick(SymbolForTrading,tick)) { SignalRejected("Could not read the live quote; no values were changed.",source); return false; }
     double tick_size=SymbolInfoDouble(SymbolForTrading,SYMBOL_TRADE_TICK_SIZE); string reason="";
     PositionSizerSuggestedOrder order=RecommendPositionSizerEntryType(signal,tick,tick_size,reason);
+    if(chat_review)
+      {
+       LoadPositionSizerSignalLevels(signal,order);
+       SetPositionSizerSignalStatus("Signal values loaded from Telegram. Trade from Telegram or with the panel's Trade button.");
+       SendTelegramSummary();
+       return true;
+      }
     string review=BuildPositionSizerReview(signal,source,resolved,order,reason);
     if(MessageBox(review,"Neo Position Sizer — review",MB_YESNO|MB_ICONQUESTION)!=IDYES)
       { SetPositionSizerSignalStatus("Signal review cancelled. Existing settings were kept."); return false; }
@@ -316,6 +415,7 @@ bool ApplyPositionSizerSignalText(const string text,const string source)
       { SetPositionSizerSignalStatus("The quote changed the suggested order type. Submit the signal again for a fresh review.",true); return false; }
     LoadPositionSizerSignalLevels(signal,order);
     SetPositionSizerSignalStatus("Signal values loaded from "+source+". Review the sizing results, then use the existing Trade button only when ready.");
+    if(source=="Telegram") SendTelegramSummary();
     return true;
 }
 
@@ -776,8 +876,9 @@ int OnInit()
     // If symbol change with a reset was enacted.
     if (is_InitControlsValues_required) ExtDialog.InitControlsValues();
 
-    string switched_signal=LoadChartSwitchSignal();
-    if (switched_signal!="") ApplyPositionSizerSignalText(switched_signal,"paste");
+    string switched_source="";
+    string switched_signal=LoadChartSwitchSignal(switched_source);
+    if (switched_signal!="") ApplyPositionSizerSignalText(switched_signal,(switched_source=="" ? "clipboard" : switched_source));
 
     ChartSetInteger(ChartID(), CHART_EVENT_MOUSE_MOVE, true); // Position Sizer needs mouse move events. Some other indicator may disable them. Make sure they are enabled.
     
@@ -1293,6 +1394,105 @@ void OnTimer()
     ChartRedraw();
 }
 
+void CollectSymbolTickets(ulong &tickets[])
+{
+    ArrayResize(tickets,0);
+    for(int i=OrdersTotal()-1;i>=0;i--)
+    {
+        ulong ticket=OrderGetTicket(i);
+        if(ticket>0 && OrderGetString(ORDER_SYMBOL)==SymbolForTrading) { int n=ArraySize(tickets); ArrayResize(tickets,n+1); tickets[n]=ticket; }
+    }
+    for(int i=PositionsTotal()-1;i>=0;i--)
+    {
+        ulong ticket=PositionGetTicket(i);
+        if(ticket>0 && PositionGetString(POSITION_SYMBOL)==SymbolForTrading) { int n=ArraySize(tickets); ArrayResize(tickets,n+1); tickets[n]=ticket; }
+    }
+}
+
+bool TicketInList(const ulong ticket,const ulong &tickets[])
+{
+    for(int i=0;i<ArraySize(tickets);i++) if(tickets[i]==ticket) return true;
+    return false;
+}
+
+// Trades with the panel's current values through the panel's own DoTrade() and limits, then reports the result.
+void TelegramPlaceTrade()
+{
+    TelegramClearActiveButtons();
+    ExtDialog.RefreshValues();
+    ulong before[]; CollectSymbolTickets(before);
+    bool ask=sets.AskForConfirmation;
+    sets.AskForConfirmation=false; // Already confirmed in Telegram; the MT5 box would freeze the EA.
+    DoTrade();
+    sets.AskForConfirmation=ask;
+    ulong after[]; CollectSymbolTickets(after);
+    string list=""; int placed=0; double volume=0;
+    for(int i=0;i<ArraySize(after);i++)
+    {
+        if(TicketInList(after[i],before)) continue;
+        placed++; list+=(list=="" ? "" : ", ")+"#"+IntegerToString((long)after[i]);
+        if(OrderSelect(after[i])) volume+=OrderGetDouble(ORDER_VOLUME_CURRENT);
+        else if(PositionSelectByTicket(after[i])) volume+=PositionGetDouble(POSITION_VOLUME);
+    }
+    if(placed>0)
+        TelegramReply(StringFormat("Placed %d order(s)/position(s) on %s, %s lots total: %s",placed,SymbolForTrading,
+                                   DoubleToString(volume,LotStep_digits),list));
+    else
+        TelegramReply("No order was placed. See the MT5 Experts log for the reason (trading limits, market closed, broker rejection).");
+    ChartRedraw();
+}
+
+void TelegramHandleCallback(const TelegramUpdate &update)
+{
+    string action=""; long key=0;
+    if(!ParseTelegramCallbackData(update.callback_data,action,key) || key!=TelegramActiveKey ||
+       update.message_id!=TelegramActiveMessageId || TelegramActiveMessageId==0)
+    {
+        AnswerTelegramCallback(PositionSizerTelegramToken,update.callback_id,"This signal is no longer active.");
+        ClearTelegramButtons(PositionSizerTelegramToken,TelegramAllowedChatId,update.message_id);
+        return;
+    }
+    AnswerTelegramCallback(PositionSizerTelegramToken,update.callback_id,"");
+    if(action=="trade")
+    {
+        if(!TelegramTradingOn()) return;
+        if(sets.AskForConfirmation)
+        {
+            ExtDialog.RefreshValues();
+            TelegramOffer("Confirm this trade?\n"+TelegramPanelSummary(),"Confirm","confirm","Back","back");
+            TelegramAwaitingConfirm=true;
+        }
+        else TelegramPlaceTrade();
+    }
+    else if(action=="confirm")
+    {
+        if(TelegramAwaitingConfirm && TelegramTradingOn()) TelegramPlaceTrade();
+    }
+    else if(action=="switch")
+    {
+        string text=TelegramPendingSwitchText, symbol=TelegramPendingSwitchSymbol;
+        TelegramClearActiveButtons(); TelegramPendingSwitchText=""; TelegramPendingSwitchSymbol="";
+        if(text!="" && symbol!="") SwitchChartForSignal(text,"Telegram",symbol);
+    }
+    else // back, cancel
+    {
+        TelegramClearActiveButtons(); TelegramPendingSwitchText=""; TelegramPendingSwitchSymbol="";
+        TelegramReply("Cancelled. The panel was not changed.");
+    }
+}
+
+void TelegramHandleUpdate(const TelegramUpdate &update)
+{
+    if(update.kind==TG_UPDATE_CALLBACK) { TelegramHandleCallback(update); return; }
+    if(update.kind!=TG_UPDATE_TEXT) return;
+    double value=0;
+    TelegramCommand command=ParseTelegramCommand(update.text,value);
+    if(command==TG_CMD_RISK) { ExtDialog.SetRiskPercentFromTelegram(value); ExtDialog.RefreshValues(); SendTelegramSummary(); }
+    else if(command==TG_CMD_LOTS) { ExtDialog.SetPositionSizeFromTelegram(value); ExtDialog.RefreshValues(); SendTelegramSummary(); }
+    else if(command==TG_CMD_STATUS) { ExtDialog.RefreshValues(); SendTelegramSummary(); }
+    else ApplyPositionSizerSignalText(update.text,"Telegram");
+}
+
 void PollPositionSizerTelegramIfDue()
 {
     if (PositionSizerTelegramActive && GetTickCount64() >= NextPositionSizerTelegramPoll)
@@ -1302,7 +1502,7 @@ void PollPositionSizerTelegramIfDue()
         if (PollPositionSizerTelegram(PositionSizerTelegramToken,TelegramAllowedChatId,PositionSizerTelegramOffset,
                                       update,next_offset,telegram_error))
         {
-            if (update.kind==TG_UPDATE_TEXT) ApplyPositionSizerSignalText(update.text,"Telegram");
+            TelegramHandleUpdate(update);
             if (next_offset>PositionSizerTelegramOffset)
             {
                 PositionSizerTelegramOffset=next_offset;
