@@ -955,6 +955,7 @@ bool CPositionSizeCalculator::CreateObjects()
     y += element_height + v_spacing;
     if (!EditCreate(MainTabList, m_EdtSignalPaste, first_column_start, y, panel_end, y + element_height,
                     "m_EdtSignalPaste", "")) return false;
+    m_EdtSignalPaste.FontSize(5);
     y += element_height + v_spacing;
     if (!ButtonCreate(MainTabList, m_BtnSignalSubmit, first_column_start, y,
                       first_column_start + normal_label_width, y + element_height, "m_BtnSignalSubmit", "Submit")) return false;
