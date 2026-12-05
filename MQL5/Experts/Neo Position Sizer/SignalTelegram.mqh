@@ -1,7 +1,7 @@
 #ifndef CORETRADER_SIGNAL_TELEGRAM_MQH
 #define CORETRADER_SIGNAL_TELEGRAM_MQH
 
-// CoreTrader signal-intake addition for the upstream Position Sizer project.
+// Neo Position Sizer by CoreTrader, based on EarnForex Position Sizer 3.17: signal intake.
 
 string TelegramTokenPath="PositionSizer\\telegram_token.txt";
 string TelegramOffsetPath="PositionSizer\\telegram_offset.txt";
@@ -9,8 +9,12 @@ string TelegramOffsetPath="PositionSizer\\telegram_offset.txt";
 bool ReadPositionSizerTelegramToken(string &token,string &error)
   {
    token=""; error="";
+   FolderCreate("PositionSizer"); // So the user only has to add the file.
+   string full_path=TerminalInfoString(TERMINAL_DATA_PATH)+"\\MQL5\\Files\\"+TelegramTokenPath;
+   if(FileIsExist(TelegramTokenPath+".txt"))
+     { error="Rename telegram_token.txt.txt to telegram_token.txt (Windows hid the .txt extension) in "+full_path; return false; }
    int handle=FileOpen(TelegramTokenPath,FILE_READ|FILE_TXT|FILE_ANSI);
-   if(handle==INVALID_HANDLE) { error="Create MQL5\\Files\\PositionSizer\\telegram_token.txt with your bot token."; return false; }
+   if(handle==INVALID_HANDLE) { error="Save your bot token in "+full_path; return false; }
    token=FileReadString(handle); FileClose(handle); StringTrimLeft(token); StringTrimRight(token);
    if(token=="") { error="The local Telegram token file is empty."; return false; }
    return true;
@@ -82,7 +86,15 @@ bool PollPositionSizerTelegram(const string token,const long allowed_chat,const 
    string url="https://api.telegram.org/bot"+token+"/getUpdates?offset="+IntegerToString(current_offset)+"&limit=5&timeout=0";
    ResetLastError();
    int status=WebRequest("GET",url,"","",4000,empty_request,0,response,headers);
-   if(status!=200) { error="Telegram request failed. Check WebRequest permission, network, and bot setup."; return false; }
+   if(status!=200)
+     {
+      int code=GetLastError();
+      if(status==-1 && code==4014) error="add https://api.telegram.org under Tools > Options > Expert Advisors > Allow WebRequest.";
+      else if(status==401 || status==404) error="the bot token was rejected; check telegram_token.txt.";
+      else if(status==409) error="another program or a webhook is reading this bot; remove it or use a separate bot.";
+      else error=StringFormat("request failed (HTTP %d, error %d); check the network and bot setup.",status,code);
+      return false;
+     }
    string json=CharArrayToString(response,0,-1,CP_UTF8);
    int update_pos=0; long update_id=0; int update_count=0; string first_text=""; long first_id=0;
    while(JsonIntegerAfter(json,"\"update_id\"",update_pos,update_pos,update_id))

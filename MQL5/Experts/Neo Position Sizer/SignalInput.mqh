@@ -1,7 +1,7 @@
 #ifndef CORETRADER_SIGNAL_INPUT_MQH
 #define CORETRADER_SIGNAL_INPUT_MQH
 
-// CoreTrader signal-intake addition for the upstream Position Sizer project.
+// Neo Position Sizer by CoreTrader, based on EarnForex Position Sizer 3.17: signal intake.
 
 #define SIGNAL_INPUT_MAX_TARGETS 5
 
@@ -21,6 +21,16 @@ enum PositionSizerSuggestedOrder
    SIGNAL_ORDER_LIMIT,
    SIGNAL_ORDER_STOP
   };
+
+// Copied signals (e.g. from Telegram) often span several lines; fold them into one.
+string NormalizePositionSizerSignalText(const string source)
+  {
+   string text=source;
+   StringReplace(text,"\r"," "); StringReplace(text,"\n"," "); StringReplace(text,"\t"," ");
+   while(StringReplace(text,"  "," ")>0);
+   StringTrimLeft(text); StringTrimRight(text);
+   return text;
+  }
 
 bool SignalInputNumber(const string source,double &value)
   {

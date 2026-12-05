@@ -1,13 +1,15 @@
 //+------------------------------------------------------------------+
 //|                                               Position Sizer.mq5 |
 //|                                  Copyright © 2026, EarnForex.com |
-//|                               Modified by CoreTrader             |
 //|                                       https://www.earnforex.com/ |
+//|          Neo Position Sizer: modified by CoreTrader, based on    |
+//|          EarnForex Position Sizer 3.17                           |
 //+------------------------------------------------------------------+
 #property copyright "EarnForex.com"
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define VERSION "3.18"
+#define UPSTREAM_POSITION_SIZER_VERSION "3.17" // EarnForex Position Sizer release this CoreTrader fork is based on.
 #property version VERSION
 
 #include "Translations\English.mqh"
@@ -20,6 +22,7 @@
 //#include "Translations\Spanish.mqh"
 //#include "Translations\Ukrainian.mqh"
 
+#property description "Neo Position Sizer by CoreTrader, based on EarnForex Position Sizer 3.17.\r\n"
 #property description DESCRIPTION_LINE_1
 #property description DESCRIPTION_LINE_2
 #property description DESCRIPTION_LINE_3
@@ -28,12 +31,13 @@
 bool ApplyPositionSizerSignalText(const string text,const string source);
 
 #include "SignalDashboard.mqh"
+#include "SignalInput.mqh"
+#include "SignalClipboard.mqh"
 #include "Position Sizer.mqh"
 #include "PortfolioRisk.mqh"
 #include "PortfolioMargin.mqh"
 #include "Position Sizer Trading.mqh"
 #include "TesterSupport.mqh"
-#include "SignalInput.mqh"
 #include "SignalReview.mqh"
 #include "SignalTelegram.mqh"
 
@@ -181,10 +185,6 @@ input(name=INPUT_DESCRIPTION_ObjectPrefix) string ObjectPrefix = "PS_"; // Objec
 input(name=INPUT_DESCRIPTION_SymbolChange) SYMBOL_CHART_CHANGE_REACTION SymbolChange = SYMBOL_CHART_CHANGE_EACH_OWN; // SymbolChange: What to do with the panel on chart symbol change?
 input(name=INPUT_DESCRIPTION_DisableStopLimit) bool DisableStopLimit = false; // DisableStopLimit: If true, Stop Limit will be skipped.
 input(name=INPUT_DESCRIPTION_TradeSymbol) string TradeSymbol = ""; // TradeSymbol: If non-empty, this symbol will be traded.
-input group "CoreTrader signal intake"
-input bool EnableTelegramSignals = false; // Enable Telegram signal intake (disabled by default).
-input long TelegramAllowedChatId = 0; // Private Telegram chat ID permitted to send signals.
-input int TelegramPollSeconds = 3; // Poll interval in seconds when Telegram intake is enabled.
 input(name=INPUT_DESCRIPTION_DisableTradingSounds) bool DisableTradingSounds = false; // DisableTradingSounds: If true, no sound for trading actions.
 input(name=INPUT_DESCRIPTION_IgnoreMarketExecutionMode) bool IgnoreMarketExecutionMode = true; // IgnoreMarketExecutionMode: If true, ignore Market execution.
 input(name=INPUT_DESCRIPTION_MarketModeApplySLTPAfterAllTradesExecuted) bool MarketModeApplySLTPAfterAllTradesExecuted = false; // Market Mode: Apply SL/TP after all trades executed.
@@ -200,6 +200,11 @@ input(name=INPUT_DESCRIPTION_ShortButtonColor) color ShortButtonColor = CONTROLS
 input(name=INPUT_DESCRIPTION_TradeButtonColor) color TradeButtonColor = CONTROLS_BUTTON_COLOR_BG; // Trade Button Color
 input(name=INPUT_DESCRIPTION_DoNotDeleteLinesLabels) bool DoNotDeleteLinesLabels = false; // Do Not Delete Lines/Labels on deinitialization?
 input(name=INPUT_DESCRIPTION_ConvertToPendingIfMaxMinEntrySLFails) bool ConvertToPendingIfMaxMinEntrySLFails = false; // Convert instant to pending if Max/Min Entry/SL distance fails?
+// Neo Position Sizer by CoreTrader: kept last so the Telegram options are easy to find.
+input group "Neo Position Sizer: Telegram signals"
+input bool EnableTelegramSignals = false; // Enable Telegram signal intake (disabled by default).
+input long TelegramAllowedChatId = 0; // Private Telegram chat ID permitted to send signals.
+input int TelegramPollSeconds = 3; // Poll interval in seconds when Telegram intake is enabled.
 
 CPositionSizeCalculator* ExtDialog;
 
@@ -218,8 +223,9 @@ int Mouse_Last_X = 0, Mouse_Last_Y = 0; // For SL/TP hotkeys.
 color LongButtonColorAdjusted, ShortButtonColorAdjusted, TradeButtonColorAdjusted; // Based on the DarkMode setting.
 bool DetectedColorMode;
 HotkeyDef Hotkeys[HK_COUNT];
+bool PositionSizerTelegramActive=false;
 long PositionSizerTelegramOffset=0;
-datetime NextPositionSizerTelegramPoll=0;
+ulong NextPositionSizerTelegramPoll=0; // GetTickCount64() milliseconds: keeps running when the market is closed, unlike TimeCurrent().
 string PositionSizerTelegramToken="";
 
 void SetPositionSizerSignalStatus(const string message,const bool error=false)
@@ -244,6 +250,37 @@ string LoadChartSwitchSignal()
     string text=FileReadString(handle); FileClose(handle);
     FileDelete("PositionSizer\\signal_switch_draft.txt");
     return text;
+}
+
+// The panel re-reads Entry, SL and TP from the chart lines on every recalculation
+// (CalculateSettingsBasedOnLines), so a signal is loaded by moving those lines,
+// exactly as a manual edit of the fields does.
+void LoadPositionSizerSignalLevels(const PositionSizerSignal &signal,const PositionSizerSuggestedOrder order)
+{
+    for(int i=0;i<10 && sets.TakeProfitsNumber<signal.target_count;i++) ExtDialog.OnClickBtnTakeProfitsNumberAdd();
+    for(int i=0;i<10 && sets.TakeProfitsNumber>signal.target_count;i++) ExtDialog.OnClickBtnTakeProfitsNumberRemove();
+    ENTRY_TYPE wanted=(order==SIGNAL_ORDER_INSTANT ? Instant:Pending);
+    for(int i=0;i<3 && sets.EntryType!=wanted;i++) ExtDialog.OnClickBtnOrderType(); // Same path as the Order type button.
+
+    sets.TradeDirection=(signal.buy ? Long:Short);
+    sets.ATRMultiplierSL=0; sets.ATRMultiplierTP=0; // Recomputed from the new lines when ATR options are shown.
+    sets.EntryLevel=signal.entry; sets.StopLossLevel=signal.stop_loss; sets.TakeProfitLevel=signal.targets[0];
+    sets.StopLoss=(int)MathRound(MathAbs(signal.entry-signal.stop_loss)/_Point);
+    sets.TakeProfit=(int)MathRound(MathAbs(signal.targets[0]-signal.entry)/_Point);
+    if(ArraySize(sets.TP)<signal.target_count) ArrayResize(sets.TP,signal.target_count);
+    for(int i=0;i<signal.target_count;i++) sets.TP[i]=signal.targets[i];
+
+    ObjectSetDouble(ChartID(),ObjectPrefix+"EntryLine",OBJPROP_PRICE,signal.entry);
+    ObjectSetDouble(ChartID(),ObjectPrefix+"StopLossLine",OBJPROP_PRICE,signal.stop_loss);
+    ObjectSetDouble(ChartID(),ObjectPrefix+"TakeProfitLine",OBJPROP_PRICE,signal.targets[0]);
+    for(int i=1;i<signal.target_count;i++)
+    {
+        ObjectSetDouble(ChartID(),ObjectPrefix+"TakeProfitLine"+IntegerToString(i),OBJPROP_PRICE,signal.targets[i]);
+        // In points mode the additional TPs are read back from their edit boxes.
+        if(sets.TPDistanceInPoints && i-1<ArraySize(ExtDialog.AdditionalTPEdits))
+            ExtDialog.AdditionalTPEdits[i-1].Text(IntegerToString((int)MathRound(MathAbs(signal.targets[i]-signal.entry)/_Point)));
+    }
+    ExtDialog.RefreshValues(); ExtDialog.MoveAndResize(); ChartRedraw();
 }
 
 bool ApplyPositionSizerSignalText(const string text,const string source)
@@ -277,16 +314,7 @@ bool ApplyPositionSizerSignalText(const string text,const string source)
     PositionSizerSuggestedOrder latest_order=RecommendPositionSizerEntryType(signal,latest,tick_size,latest_reason);
     if(latest_order!=order)
       { SetPositionSizerSignalStatus("The quote changed the suggested order type. Submit the signal again for a fresh review.",true); return false; }
-    while(sets.TakeProfitsNumber<signal.target_count) ExtDialog.OnClickBtnTakeProfitsNumberAdd();
-    while(sets.TakeProfitsNumber>signal.target_count) ExtDialog.OnClickBtnTakeProfitsNumberRemove();
-    sets.TradeDirection=(signal.buy ? Long:Short);
-    sets.EntryType=(order==SIGNAL_ORDER_INSTANT ? Instant:Pending);
-    sets.SLDistanceInPoints=false; sets.TPDistanceInPoints=false; sets.StopLimitDistanceInPoints=false;
-    sets.ATRMultiplierSL=0; sets.ATRMultiplierTP=0;
-    sets.EntryLevel=signal.entry; sets.StopLossLevel=signal.stop_loss;
-    sets.TakeProfitLevel=signal.targets[0]; ArrayResize(sets.TP,signal.target_count);
-    for(int i=0;i<signal.target_count;i++) sets.TP[i]=signal.targets[i];
-    ExtDialog.RefreshValues(); ExtDialog.MoveAndResize(); ChartRedraw();
+    LoadPositionSizerSignalLevels(signal,order);
     SetPositionSizerSignalStatus("Signal values loaded from "+source+". Review the sizing results, then use the existing Trade button only when ready.");
     return true;
 }
@@ -630,19 +658,30 @@ int OnInit()
         if (!EventSetTimer(1)) Print(TRANSLATION_MESSAGE_ERROR_SETTING_TIMER + ": ", GetLastError());
     }
 
+    // A Telegram setup problem only switches Telegram off; the position sizer keeps running.
+    PositionSizerTelegramActive=false;
+    PositionSizerTelegramToken="";
+    PositionSizerTelegramOffset=0;
     if (EnableTelegramSignals)
     {
-        if (TelegramAllowedChatId == 0 || TelegramPollSeconds < 2 || TelegramPollSeconds > 10)
-        { Print("Telegram intake requires a private chat ID and a poll interval from 2 to 10 seconds."); return INIT_PARAMETERS_INCORRECT; }
         string telegram_error="";
-        if (!ReadPositionSizerTelegramToken(PositionSizerTelegramToken,telegram_error)) { Print(telegram_error); return INIT_FAILED; }
-        PositionSizerTelegramOffset=LoadPositionSizerTelegramOffset();
-        NextPositionSizerTelegramPoll=TimeCurrent()+2;
-    }
-    else
-    {
-        PositionSizerTelegramToken="";
-        PositionSizerTelegramOffset=0;
+        if (TelegramAllowedChatId == 0)
+            telegram_error="Set TelegramAllowedChatId to your private chat ID (a number).";
+        else if (TelegramPollSeconds < 2 || TelegramPollSeconds > 10)
+            telegram_error="Set TelegramPollSeconds to a value from 2 to 10.";
+        else if (ReadPositionSizerTelegramToken(PositionSizerTelegramToken,telegram_error))
+        {
+            PositionSizerTelegramActive=true;
+            PositionSizerTelegramOffset=LoadPositionSizerTelegramOffset();
+            NextPositionSizerTelegramPoll=GetTickCount64()+2000;
+            SetPositionSizerSignalStatus("Telegram signals are on. Send a signal to your bot.");
+        }
+        if (!PositionSizerTelegramActive)
+        {
+            PositionSizerTelegramToken="";
+            SetPositionSizerSignalStatus("Telegram is off: "+telegram_error,true);
+            Alert("Neo Position Sizer: Telegram signals are off. "+telegram_error);
+        }
     }
 
     if (ShowATROptions) ExtDialog.InitATR();
@@ -1244,13 +1283,21 @@ void OnTimer()
      * Release resource 50ms to prevent freeze
      * when change symbols or close Position Sizer
      * */
-    if (GetTickCount64() - LastRecalculationTime < 50) return; 
+    // Neo Position Sizer by CoreTrader: poll Telegram before the recalculation throttles below,
+    // which return early on every busy-market timer event.
+    PollPositionSizerTelegramIfDue();
+    if (GetTickCount64() - LastRecalculationTime < 50) return;
     ExtDialog.CheckAndRestoreLines(); // Check if any lines should be restored.
     if (GetTickCount64() - LastRecalculationTime < 1000) return; // Do not recalculate on timer if less than 1 second passed.
     ExtDialog.RefreshValues();
-    if (EnableTelegramSignals && TimeCurrent() >= NextPositionSizerTelegramPoll)
+    ChartRedraw();
+}
+
+void PollPositionSizerTelegramIfDue()
+{
+    if (PositionSizerTelegramActive && GetTickCount64() >= NextPositionSizerTelegramPoll)
     {
-        NextPositionSizerTelegramPoll=TimeCurrent()+TelegramPollSeconds;
+        NextPositionSizerTelegramPoll=GetTickCount64()+(ulong)TelegramPollSeconds*1000;
         string signal_text="",telegram_error=""; long next_offset=PositionSizerTelegramOffset;
         if (PollPositionSizerTelegram(PositionSizerTelegramToken,TelegramAllowedChatId,PositionSizerTelegramOffset,
                                       signal_text,next_offset,telegram_error))
@@ -1263,9 +1310,12 @@ void OnTimer()
                 if (!SavePositionSizerTelegramOffset(next_offset,save_error)) Print("Could not persist Telegram position-sizer offset; restart may replay the last signal.");
             }
         }
-        else Print("Telegram intake error: ",telegram_error);
+        else
+        {
+            Print("Telegram intake error: ",telegram_error);
+            SetPositionSizerSignalStatus("Telegram: "+telegram_error,true);
+        }
     }
-    ChartRedraw();
 }
 
 // true = dark mode

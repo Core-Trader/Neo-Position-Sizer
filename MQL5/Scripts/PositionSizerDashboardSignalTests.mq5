@@ -34,10 +34,11 @@ string FindPanelObjectSuffix(const string suffix)
 void OnStart()
   {
    Check(HasPanelObjectSuffix("m_BtnSignalToggle"),"dashboard has signal toggle");
-   Check(HasPanelObjectSuffix("m_EdtSignalPaste"),"dashboard has signal paste field");
-   Check(HasPanelObjectSuffix("m_BtnSignalSubmit"),"dashboard has signal Submit button");
-   string signal_edit=FindPanelObjectSuffix("m_EdtSignalPaste");
-   Check(signal_edit!="" && ObjectGetInteger(ChartID(),signal_edit,OBJPROP_FONTSIZE)==5,
-         "signal paste text uses compact five-point font");
+   Check(HasPanelObjectSuffix("m_BtnSignalClipboard"),"dashboard has Paste from clipboard button");
+   // MT5 edit boxes hold at most 63 characters, so a full signal cannot be pasted into one.
+   Check(!HasPanelObjectSuffix("m_EdtSignalPaste"),"dashboard has no length-limited signal edit box");
+   string clipboard_button=FindPanelObjectSuffix("m_BtnSignalClipboard");
+   Check(clipboard_button!="" && StringFind(ObjectGetString(ChartID(),clipboard_button,OBJPROP_TEXT),"clipboard")>=0,
+         "clipboard button caption names the clipboard");
    PrintFormat("POSITION_SIZER_DASHBOARD_TESTS passed=%d failed=%d",passed,failed);
   }

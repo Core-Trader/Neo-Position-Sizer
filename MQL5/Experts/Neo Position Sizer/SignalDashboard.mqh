@@ -1,7 +1,7 @@
 #ifndef CORETRADER_SIGNAL_DASHBOARD_MQH
 #define CORETRADER_SIGNAL_DASHBOARD_MQH
 
-// Dashboard controls for the CoreTrader-modified Neo Position Sizer.
+// Neo Position Sizer by CoreTrader, based on EarnForex Position Sizer 3.17: dashboard signal controls.
 
 string PositionSizerSignalToggleCaption(const bool expanded)
   {
