@@ -1,0 +1,82 @@
+#ifndef CORETRADER_SIGNAL_TELEGRAM_TRADE_MQH
+#define CORETRADER_SIGNAL_TELEGRAM_TRADE_MQH
+
+// Neo Position Sizer by CoreTrader, based on EarnForex Position Sizer 3.17.
+// Telegram trade control: reply commands, summary text and button data.
+
+#include "SignalInput.mqh"
+
+enum TelegramCommand
+  {
+   TG_CMD_NONE,
+   TG_CMD_RISK,
+   TG_CMD_LOTS,
+   TG_CMD_STATUS
+  };
+
+// "risk 0.5", "lots 0,2" or "status", any case. Anything else is TG_CMD_NONE.
+TelegramCommand ParseTelegramCommand(const string text,double &value)
+  {
+   value=0;
+   string words[]; int count=StringSplit(NormalizePositionSizerSignalText(text),' ',words);
+   if(count<1 || count>2) return TG_CMD_NONE;
+   string word=words[0]; StringToLower(word);
+   if(count==1) return (word=="status" ? TG_CMD_STATUS : TG_CMD_NONE);
+   string number=words[1]; StringReplace(number,",",".");
+   if(!SignalInputNumber(number,value)) { value=0; return TG_CMD_NONE; }
+   if(word=="risk") return TG_CMD_RISK;
+   if(word=="lots") return TG_CMD_LOTS;
+   value=0; return TG_CMD_NONE;
+  }
+
+string TelegramJsonEscape(const string text)
+  {
+   string escaped=text;
+   StringReplace(escaped,"\\","\\\\");
+   StringReplace(escaped,"\"","\\\"");
+   StringReplace(escaped,"\r","");
+   StringReplace(escaped,"\n","\\n");
+   return escaped;
+  }
+
+string BuildTelegramCallbackData(const string action,const long message_key)
+  {
+   return action+":"+IntegerToString(message_key);
+  }
+
+bool ParseTelegramCallbackData(const string data,string &action,long &message_key)
+  {
+   action=""; message_key=0;
+   string parts[];
+   if(StringSplit(data,':',parts)!=2 || parts[0]=="" || parts[1]=="") return false;
+   for(int i=0;i<StringLen(parts[1]);i++)
+     { ushort c=StringGetCharacter(parts[1],i); if(c<'0' || c>'9') return false; }
+   action=parts[0]; message_key=StringToInteger(parts[1]);
+   return true;
+  }
+
+string BuildTelegramTradeSummary(const string symbol,const bool buy,const string order_name,const int digits,
+                                 const double entry,const double stop_loss,const double &targets[],const int target_count,
+                                 const double risk_percent,const double risk_money,const string currency,
+                                 const double lots,const int lot_digits,const bool trading_enabled)
+  {
+   // "Buy Limit" -> "Limit", "Instant market order" -> "Instant", so the header reads "BUY Limit".
+   string kind=order_name;
+   if(StringFind(kind,"Instant")==0) kind="Instant";
+   else if(StringFind(kind,"Buy ")==0) kind=StringSubstr(kind,4);
+   else if(StringFind(kind,"Sell ")==0) kind=StringSubstr(kind,5);
+   string text=StringFormat("%s %s %s @ %s\n",symbol,(buy ? "BUY" : "SELL"),kind,DoubleToString(entry,digits));
+   text+="SL "+DoubleToString(stop_loss,digits)+" | ";
+   if(target_count==1) text+="TP "+DoubleToString(targets[0],digits)+"\n";
+   else if(target_count>1)
+      text+=StringFormat("%d TPs (%s ... %s)\n",target_count,DoubleToString(targets[0],digits),
+                         DoubleToString(targets[target_count-1],digits));
+   else text+="no TP\n";
+   text+="Risk "+DoubleToString(risk_percent,2)+"% = "+DoubleToString(risk_money,2)+" "+currency+"\n";
+   text+="Position size "+DoubleToString(lots,lot_digits)+" lots\n";
+   text+="Reply \"risk 0.5\" or \"lots 0.2\" to change.";
+   if(!trading_enabled) text+=" Place the trade from the panel.";
+   return text;
+  }
+
+#endif

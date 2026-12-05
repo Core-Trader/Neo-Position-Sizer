@@ -5,6 +5,7 @@
 #include "..\Experts\Neo Position Sizer\SignalReview.mqh"
 #include "..\Experts\Neo Position Sizer\SignalTelegram.mqh"
 #include "..\Experts\Neo Position Sizer\SignalDashboard.mqh"
+#include "..\Experts\Neo Position Sizer\SignalTelegramTrade.mqh"
 
 int passed=0,failed=0;
 void Check(const bool condition,const string name)
@@ -64,6 +65,21 @@ void OnStart()
    parsed=ParsePositionSizerSignal(NormalizePositionSizerSignalText(copied_piped),signal,error);
    Check(parsed && signal.target_count==5 && MathAbs(signal.targets[4]-160.036)<0.0000001,
          "multi-line copied signal keeps all five targets");
+   double v=0;
+   Check(ParseTelegramCommand("risk 0.5",v)==TG_CMD_RISK && MathAbs(v-0.5)<1e-9,"risk command");
+   Check(ParseTelegramCommand("RISK 0,5",v)==TG_CMD_RISK && MathAbs(v-0.5)<1e-9,"risk decimal comma and case");
+   Check(ParseTelegramCommand("lots 0.2",v)==TG_CMD_LOTS && MathAbs(v-0.2)<1e-9,"lots command");
+   Check(ParseTelegramCommand("status",v)==TG_CMD_STATUS,"status command");
+   Check(ParseTelegramCommand("risk 0",v)==TG_CMD_NONE && ParseTelegramCommand("lots -1",v)==TG_CMD_NONE,"non-positive values rejected");
+   Check(ParseTelegramCommand(example,v)==TG_CMD_NONE,"signal is not a command");
+   Check(TelegramJsonEscape("a\"b\\c\nd")=="a\\\"b\\\\c\\nd","json escape");
+   string act=""; long key=0;
+   Check(ParseTelegramCallbackData(BuildTelegramCallbackData("trade",42),act,key) && act=="trade" && key==42,"callback data round trip");
+   Check(!ParseTelegramCallbackData("garbage",act,key),"bad callback data rejected");
+   double tps[]={159.330,159.506,159.683,159.860,160.036};
+   string summary=BuildTelegramTradeSummary("USDJPY",true,"Buy Limit",3,159.153,157.916,tps,5,1.0,499.99,"EUR",0.26,2,true);
+   Check(StringFind(summary,"USDJPY BUY Limit @ 159.153")>=0 && StringFind(summary,"5 TPs")>=0 &&
+         StringFind(summary,"Risk 1.00% = 499.99 EUR")>=0 && StringFind(summary,"0.26 lots")>=0,"summary shows sizing");
    // Root-cause probe: a chart edit box cannot hold the full sample signal.
    string probe="PS_SignalLengthProbe";
    ObjectCreate(ChartID(),probe,OBJ_EDIT,0,0,0);
