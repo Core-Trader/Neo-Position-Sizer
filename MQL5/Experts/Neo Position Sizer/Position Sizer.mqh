@@ -90,6 +90,17 @@ public:
         m_LblSignalStatus.Text(message);
         m_LblSignalStatus.Color(error ? clrTomato : clrDarkGreen);
     }
+    // Neo Position Sizer by CoreTrader: Telegram "risk"/"lots" replies behave like typing into these fields.
+    void             SetRiskPercentFromTelegram(const double risk)
+    {
+        m_EdtRiskPIn.Text(DoubleToString(risk, 2));
+        OnEndEditEdtRiskPIn();
+    }
+    void             SetPositionSizeFromTelegram(const double lots)
+    {
+        m_EdtPosSize.Text(DoubleToString(lots, 8));
+        OnEndEditEdtPosSize();
+    }
     virtual void     IniFileLoad() {if (FileIsExist(ExtDialog.IniFileName() + ExtDialog.IniFileExt())) CAppDialog::IniFileLoad(); InitObjects();} // Need to init objects after ini file load.
     virtual void     EmulateMinMaxClick();
     void             SwitchCostsPanel(); // Shows or hides the Costs side panel - the Costs button and its hotkey.
