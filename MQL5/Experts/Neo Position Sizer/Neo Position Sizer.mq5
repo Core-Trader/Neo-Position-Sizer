@@ -1298,11 +1298,11 @@ void PollPositionSizerTelegramIfDue()
     if (PositionSizerTelegramActive && GetTickCount64() >= NextPositionSizerTelegramPoll)
     {
         NextPositionSizerTelegramPoll=GetTickCount64()+(ulong)TelegramPollSeconds*1000;
-        string signal_text="",telegram_error=""; long next_offset=PositionSizerTelegramOffset;
+        TelegramUpdate update; string telegram_error=""; long next_offset=PositionSizerTelegramOffset;
         if (PollPositionSizerTelegram(PositionSizerTelegramToken,TelegramAllowedChatId,PositionSizerTelegramOffset,
-                                      signal_text,next_offset,telegram_error))
+                                      update,next_offset,telegram_error))
         {
-            if (signal_text!="") ApplyPositionSizerSignalText(signal_text,"Telegram");
+            if (update.kind==TG_UPDATE_TEXT) ApplyPositionSizerSignalText(update.text,"Telegram");
             if (next_offset>PositionSizerTelegramOffset)
             {
                 PositionSizerTelegramOffset=next_offset;

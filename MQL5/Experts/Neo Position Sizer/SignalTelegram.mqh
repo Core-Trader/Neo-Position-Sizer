@@ -3,6 +3,8 @@
 
 // Neo Position Sizer by CoreTrader, based on EarnForex Position Sizer 3.17: signal intake.
 
+#include "SignalTelegramTrade.mqh"
+
 string TelegramTokenPath="PositionSizer\\telegram_token.txt";
 string TelegramOffsetPath="PositionSizer\\telegram_offset.txt";
 
@@ -78,45 +80,140 @@ bool JsonStringAfter(const string json,const string key,const int from,int &posi
    return false;
   }
 
-bool PollPositionSizerTelegram(const string token,const long allowed_chat,const long current_offset,
-                               string &message,long &next_offset,string &error)
+enum TelegramUpdateKind
   {
-   message=""; next_offset=current_offset; error="";
+   TG_UPDATE_NONE,
+   TG_UPDATE_TEXT,
+   TG_UPDATE_CALLBACK
+  };
+
+struct TelegramUpdate
+  {
+   TelegramUpdateKind kind;
+   long              update_id;
+   string            text;
+   string            callback_id;
+   string            callback_data;
+   long              message_id;
+  };
+
+// Reads the chat id and type of the "chat" object that follows position from.
+bool TelegramChatAfter(const string record,const int from,long &chat_id,string &chat_type)
+  {
+   chat_id=0; chat_type="";
+   int chat_pos=StringFind(record,"\"chat\"",from); int pos=-1;
+   if(chat_pos<0) return false;
+   return JsonIntegerAfter(record,"\"id\"",chat_pos,pos,chat_id) && JsonStringAfter(record,"\"type\"",chat_pos,pos,chat_type);
+  }
+
+// Parses the first update in a getUpdates response. A button tap (callback_query) is kept apart from a
+// typed message: the tapped message's own text is Neo's reply and must never be read as a signal.
+bool ParseTelegramUpdate(const string json,const long allowed_chat,TelegramUpdate &update,long &next_offset)
+  {
+   update.kind=TG_UPDATE_NONE; update.update_id=0; update.text=""; update.callback_id="";
+   update.callback_data=""; update.message_id=0;
+   int start=-1; long update_id=0;
+   if(!JsonIntegerAfter(json,"\"update_id\"",0,start,update_id)) return false;
+   update.update_id=update_id; next_offset=update_id+1;
+   int next_key=StringFind(json,"\"update_id\"",start+1);
+   string record=StringSubstr(json,start,(next_key<0 ? StringLen(json) : next_key)-start);
+   int callback_pos=StringFind(record,"\"callback_query\""), message_pos=StringFind(record,"\"message\"");
+   int pos=-1; long chat_id=0; string chat_type="";
+   if(callback_pos>=0 && (message_pos<0 || callback_pos<message_pos))
+     {
+      long from_id=0; string id="", data="";
+      int from_pos=StringFind(record,"\"from\"",callback_pos);
+      int inner_message=StringFind(record,"\"message\"",callback_pos);
+      int instance_pos=StringFind(record,"\"chat_instance\"",callback_pos); // "data" follows the embedded message.
+      if(!JsonStringAfter(record,"\"id\"",callback_pos,pos,id) || from_pos<0 || inner_message<0 ||
+         !JsonIntegerAfter(record,"\"id\"",from_pos,pos,from_id) ||
+         !JsonIntegerAfter(record,"\"message_id\"",inner_message,pos,update.message_id) ||
+         !TelegramChatAfter(record,inner_message,chat_id,chat_type) ||
+         !JsonStringAfter(record,"\"data\"",(instance_pos>=0 ? instance_pos : inner_message),pos,data)) return true;
+      if(from_id==allowed_chat && chat_id==allowed_chat && chat_type=="private" && data!="")
+        { update.kind=TG_UPDATE_CALLBACK; update.callback_id=id; update.callback_data=data; }
+      else update.message_id=0;
+      return true;
+     }
+   if(message_pos<0) return true;
+   string text="";
+   if(TelegramChatAfter(record,message_pos,chat_id,chat_type) && chat_type=="private" && chat_id==allowed_chat &&
+      JsonStringAfter(record,"\"text\"",message_pos,pos,text) && text!="")
+     {
+      update.kind=TG_UPDATE_TEXT; update.text=text;
+      JsonIntegerAfter(record,"\"message_id\"",message_pos,pos,update.message_id);
+     }
+   return true;
+  }
+
+string TelegramRequestError(const int status)
+  {
+   int code=GetLastError();
+   if(status==-1 && code==4014) return "add https://api.telegram.org under Tools > Options > Expert Advisors > Allow WebRequest.";
+   if(status==401 || status==404) return "the bot token was rejected; check telegram_token.txt.";
+   if(status==409) return "another program or a webhook is reading this bot; remove it or use a separate bot.";
+   return StringFormat("request failed (HTTP %d, error %d); check the network and bot setup.",status,code);
+  }
+
+bool PollPositionSizerTelegram(const string token,const long allowed_chat,const long current_offset,
+                               TelegramUpdate &update,long &next_offset,string &error)
+  {
+   update.kind=TG_UPDATE_NONE; next_offset=current_offset; error="";
    char empty_request[],response[]; string headers="";
-   string url="https://api.telegram.org/bot"+token+"/getUpdates?offset="+IntegerToString(current_offset)+"&limit=5&timeout=0";
+   string url="https://api.telegram.org/bot"+token+"/getUpdates?offset="+IntegerToString(current_offset)+"&limit=1&timeout=0";
    ResetLastError();
    int status=WebRequest("GET",url,"","",4000,empty_request,0,response,headers);
-   if(status!=200)
-     {
-      int code=GetLastError();
-      if(status==-1 && code==4014) error="add https://api.telegram.org under Tools > Options > Expert Advisors > Allow WebRequest.";
-      else if(status==401 || status==404) error="the bot token was rejected; check telegram_token.txt.";
-      else if(status==409) error="another program or a webhook is reading this bot; remove it or use a separate bot.";
-      else error=StringFormat("request failed (HTTP %d, error %d); check the network and bot setup.",status,code);
-      return false;
-     }
-   string json=CharArrayToString(response,0,-1,CP_UTF8);
-   int update_pos=0; long update_id=0; int update_count=0; string first_text=""; long first_id=0;
-   while(JsonIntegerAfter(json,"\"update_id\"",update_pos,update_pos,update_id))
-     {
-      update_count++; int record_start=update_pos;
-      int next_key=StringFind(json,"\"update_id\"",record_start+1);
-      int record_end=(next_key<0 ? StringLen(json):next_key);
-      string record=StringSubstr(json,record_start,record_end-record_start);
-      long chat_id=0; int chat_pos=StringFind(record,"\"chat\""); int id_pos=-1;
-      bool has_chat=(chat_pos>=0 && JsonIntegerAfter(record,"\"id\"",chat_pos,id_pos,chat_id));
-      int type_pos=-1; string chat_type="";
-      bool has_type=(chat_pos>=0 && JsonStringAfter(record,"\"type\"",chat_pos,type_pos,chat_type));
-      int text_pos=-1; string text="";
-      bool has_text=JsonStringAfter(record,"\"text\"",0,text_pos,text);
-      if(has_chat && has_type && chat_type=="private" && chat_id==allowed_chat && has_text && first_text=="")
-        { first_text=text; first_id=update_id; }
-      if(update_id+1>next_offset) next_offset=update_id+1;
-      update_pos=record_end;
-      if(update_count>=5 || record_end>=StringLen(json)) break;
-     }
-   if(first_text!="") { message=first_text; next_offset=first_id+1; }
+   if(status!=200) { error=TelegramRequestError(status); return false; }
+   ParseTelegramUpdate(CharArrayToString(response,0,-1,CP_UTF8),allowed_chat,update,next_offset);
    return true;
+  }
+
+bool TelegramPost(const string token,const string method,const string body_json,string &response_json,string &error)
+  {
+   response_json=""; error="";
+   char body[],response[]; string headers="";
+   int length=StringToCharArray(body_json,body,0,WHOLE_ARRAY,CP_UTF8);
+   if(length>0) ArrayResize(body,length-1); // Drop the terminating null.
+   ResetLastError();
+   int status=WebRequest("POST","https://api.telegram.org/bot"+token+"/"+method,
+                         "Content-Type: application/json\r\n",4000,body,response,headers);
+   response_json=CharArrayToString(response,0,-1,CP_UTF8);
+   if(status!=200) { error=TelegramRequestError(status); return false; }
+   return true;
+  }
+
+// One row of two inline buttons.
+string TelegramKeyboard(const string label1,const string data1,const string label2,const string data2)
+  {
+   return "[[{\"text\":\""+TelegramJsonEscape(label1)+"\",\"callback_data\":\""+TelegramJsonEscape(data1)+"\"},"+
+          "{\"text\":\""+TelegramJsonEscape(label2)+"\",\"callback_data\":\""+TelegramJsonEscape(data2)+"\"}]]";
+  }
+
+// Returns the new message_id, or 0 on failure. keyboard_json is "" or an inline_keyboard array.
+long SendTelegramMessage(const string token,const long chat,const string text,const string keyboard_json,string &error)
+  {
+   string body="{\"chat_id\":"+IntegerToString(chat)+",\"text\":\""+TelegramJsonEscape(text)+"\"";
+   if(keyboard_json!="") body+=",\"reply_markup\":{\"inline_keyboard\":"+keyboard_json+"}";
+   body+="}";
+   string response=""; int pos=-1; long message_id=0;
+   if(!TelegramPost(token,"sendMessage",body,response,error)) return 0;
+   if(!JsonIntegerAfter(response,"\"message_id\"",0,pos,message_id)) return 0;
+   return message_id;
+  }
+
+void ClearTelegramButtons(const string token,const long chat,const long message_id)
+  {
+   if(message_id<=0) return;
+   string response="",error="";
+   TelegramPost(token,"editMessageReplyMarkup","{\"chat_id\":"+IntegerToString(chat)+",\"message_id\":"+
+                IntegerToString(message_id)+",\"reply_markup\":{\"inline_keyboard\":[]}}",response,error); // Failures ignored.
+  }
+
+void AnswerTelegramCallback(const string token,const string callback_id,const string text)
+  {
+   string response="",error="";
+   TelegramPost(token,"answerCallbackQuery","{\"callback_query_id\":\""+TelegramJsonEscape(callback_id)+
+                "\",\"text\":\""+TelegramJsonEscape(text)+"\"}",response,error);
   }
 
 #endif

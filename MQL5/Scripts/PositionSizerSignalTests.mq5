@@ -80,6 +80,18 @@ void OnStart()
    string summary=BuildTelegramTradeSummary("USDJPY",true,"Buy Limit",3,159.153,157.916,tps,5,1.0,499.99,"EUR",0.26,2,true);
    Check(StringFind(summary,"USDJPY BUY Limit @ 159.153")>=0 && StringFind(summary,"5 TPs")>=0 &&
          StringFind(summary,"Risk 1.00% = 499.99 EUR")>=0 && StringFind(summary,"0.26 lots")>=0,"summary shows sizing");
+   TelegramUpdate u; long next=0;
+   string txt="{\"ok\":true,\"result\":[{\"update_id\":10,\"message\":{\"message_id\":5,\"from\":{\"id\":77},\"chat\":{\"id\":77,\"type\":\"private\"},\"text\":\"risk 0.5\"}}]}";
+   Check(ParseTelegramUpdate(txt,77,u,next) && u.kind==TG_UPDATE_TEXT && u.text=="risk 0.5" && next==11,"text update parsed");
+   string cb="{\"ok\":true,\"result\":[{\"update_id\":11,\"callback_query\":{\"id\":\"abc\",\"from\":{\"id\":77},\"message\":{\"message_id\":9,\"chat\":{\"id\":77,\"type\":\"private\"},\"text\":\"BUY USDJPY @ 1 | SL: 0.5 | TP: 2\"},\"data\":\"trade:9\"}}]}";
+   Check(ParseTelegramUpdate(cb,77,u,next) && u.kind==TG_UPDATE_CALLBACK && u.callback_id=="abc" &&
+         u.callback_data=="trade:9" && u.message_id==9 && u.text=="","callback text not treated as message");
+   string cb_other="{\"ok\":true,\"result\":[{\"update_id\":12,\"callback_query\":{\"id\":\"x\",\"from\":{\"id\":55},\"message\":{\"message_id\":9,\"chat\":{\"id\":77,\"type\":\"private\"}},\"data\":\"trade:9\"}}]}";
+   Check(ParseTelegramUpdate(cb_other,77,u,next) && u.kind==TG_UPDATE_NONE && next==13,"callback from other user ignored");
+   string group="{\"ok\":true,\"result\":[{\"update_id\":13,\"message\":{\"message_id\":6,\"chat\":{\"id\":77,\"type\":\"group\"},\"text\":\"status\"}}]}";
+   Check(ParseTelegramUpdate(group,77,u,next) && u.kind==TG_UPDATE_NONE,"group message ignored");
+   Check(!ParseTelegramUpdate("{\"ok\":true,\"result\":[]}",77,u,next),"empty result");
+   Check(StringFind(TelegramKeyboard("Trade","trade:9","Cancel","cancel:9"),"\"callback_data\":\"trade:9\"")>=0,"keyboard json");
    // Root-cause probe: a chart edit box cannot hold the full sample signal.
    string probe="PS_SignalLengthProbe";
    ObjectCreate(ChartID(),probe,OBJ_EDIT,0,0,0);
