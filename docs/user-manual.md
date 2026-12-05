@@ -1,6 +1,6 @@
 # Neo Position Sizer user manual
 
-Neo Position Sizer is the Position Sizer project modified by CoreTrader. It can load a trade signal from the clipboard or, if enabled, from a private Telegram chat. Loading a signal only fills the Position Sizer fields. It never places a trade by itself.
+Neo Position Sizer is the Position Sizer project modified by CoreTrader. It can load a trade signal from the clipboard or, if enabled, from a private Telegram chat. Loading a signal only fills the Position Sizer fields. It never places a trade by itself: you place it with the panel's **Trade** button or, if you turn on Telegram trading, with the **Trade** button in Telegram.
 
 ## Install Neo Position Sizer
 

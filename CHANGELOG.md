@@ -1,0 +1,18 @@
+# Changelog
+
+Neo Position Sizer releases by CoreTrader. For changes in the upstream Position Sizer, see [EarnForex/PositionSizer](https://github.com/EarnForex/PositionSizer).
+
+## Neo 3.18 (based on Position Sizer 3.17)
+
+### Added
+- **Paste from clipboard** on the panel's Main tab: reads a full signal (any length, multi-line) from the Windows clipboard, reviews it, and loads Entry, Stop Loss and Take Profits by moving the chart lines. Needs **Allow DLL imports** for the EA.
+- Signal checks: unique broker-symbol matching (for example `USDJPY.pro`), an offer to switch the chart for another symbol, and an Instant/Limit/Stop suggestion from the live quote.
+- **Telegram signals** (input group "Neo Position Sizer: Telegram signals"): `EnableTelegramSignals`, `TelegramAllowedChatId`, `TelegramPollSeconds`. Only the allowlisted private chat is accepted; the bot token is read from `MQL5\Files\PositionSizer\telegram_token.txt`.
+- Telegram sizing replies with order, SL, TPs, risk in % and money, and position size; `risk`, `lots` and `status` replies; a warning when the size cannot cover every TP.
+- **Trading from Telegram** (`AllowTelegramTrading`, off by default): Trade/Cancel buttons, a Confirm step when the panel asks for confirmation, Switch chart/Cancel for other symbols, and a reply listing the tickets placed. Only the newest message's buttons work, and a tap places nothing if the panel changed since the message.
+- User manual (`docs/user-manual.md`) and test scripts for the new features.
+
+### Changed
+- If the Telegram setup is incomplete, Neo keeps running with Telegram off and shows an alert explaining what to fix, instead of removing itself from the chart.
+- Telegram is polled on every timer event, including when the market is closed.
+- Neo's name, version and upstream credit appear in the EA description and in the changed source files.
