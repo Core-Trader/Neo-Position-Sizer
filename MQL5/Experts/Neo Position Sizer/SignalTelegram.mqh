@@ -9,8 +9,12 @@ string TelegramOffsetPath="PositionSizer\\telegram_offset.txt";
 bool ReadPositionSizerTelegramToken(string &token,string &error)
   {
    token=""; error="";
+   FolderCreate("PositionSizer"); // So the user only has to add the file.
+   string full_path=TerminalInfoString(TERMINAL_DATA_PATH)+"\\MQL5\\Files\\"+TelegramTokenPath;
+   if(FileIsExist(TelegramTokenPath+".txt"))
+     { error="Rename telegram_token.txt.txt to telegram_token.txt (Windows hid the .txt extension) in "+full_path; return false; }
    int handle=FileOpen(TelegramTokenPath,FILE_READ|FILE_TXT|FILE_ANSI);
-   if(handle==INVALID_HANDLE) { error="Create MQL5\\Files\\PositionSizer\\telegram_token.txt with your bot token."; return false; }
+   if(handle==INVALID_HANDLE) { error="Save your bot token in "+full_path; return false; }
    token=FileReadString(handle); FileClose(handle); StringTrimLeft(token); StringTrimRight(token);
    if(token=="") { error="The local Telegram token file is empty."; return false; }
    return true;

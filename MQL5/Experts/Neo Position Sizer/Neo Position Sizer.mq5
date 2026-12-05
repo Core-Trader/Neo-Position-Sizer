@@ -185,10 +185,6 @@ input(name=INPUT_DESCRIPTION_ObjectPrefix) string ObjectPrefix = "PS_"; // Objec
 input(name=INPUT_DESCRIPTION_SymbolChange) SYMBOL_CHART_CHANGE_REACTION SymbolChange = SYMBOL_CHART_CHANGE_EACH_OWN; // SymbolChange: What to do with the panel on chart symbol change?
 input(name=INPUT_DESCRIPTION_DisableStopLimit) bool DisableStopLimit = false; // DisableStopLimit: If true, Stop Limit will be skipped.
 input(name=INPUT_DESCRIPTION_TradeSymbol) string TradeSymbol = ""; // TradeSymbol: If non-empty, this symbol will be traded.
-input group "CoreTrader signal intake"
-input bool EnableTelegramSignals = false; // Enable Telegram signal intake (disabled by default).
-input long TelegramAllowedChatId = 0; // Private Telegram chat ID permitted to send signals.
-input int TelegramPollSeconds = 3; // Poll interval in seconds when Telegram intake is enabled.
 input(name=INPUT_DESCRIPTION_DisableTradingSounds) bool DisableTradingSounds = false; // DisableTradingSounds: If true, no sound for trading actions.
 input(name=INPUT_DESCRIPTION_IgnoreMarketExecutionMode) bool IgnoreMarketExecutionMode = true; // IgnoreMarketExecutionMode: If true, ignore Market execution.
 input(name=INPUT_DESCRIPTION_MarketModeApplySLTPAfterAllTradesExecuted) bool MarketModeApplySLTPAfterAllTradesExecuted = false; // Market Mode: Apply SL/TP after all trades executed.
@@ -204,6 +200,11 @@ input(name=INPUT_DESCRIPTION_ShortButtonColor) color ShortButtonColor = CONTROLS
 input(name=INPUT_DESCRIPTION_TradeButtonColor) color TradeButtonColor = CONTROLS_BUTTON_COLOR_BG; // Trade Button Color
 input(name=INPUT_DESCRIPTION_DoNotDeleteLinesLabels) bool DoNotDeleteLinesLabels = false; // Do Not Delete Lines/Labels on deinitialization?
 input(name=INPUT_DESCRIPTION_ConvertToPendingIfMaxMinEntrySLFails) bool ConvertToPendingIfMaxMinEntrySLFails = false; // Convert instant to pending if Max/Min Entry/SL distance fails?
+// Neo Position Sizer by CoreTrader: kept last so the Telegram options are easy to find.
+input group "Neo Position Sizer: Telegram signals"
+input bool EnableTelegramSignals = false; // Enable Telegram signal intake (disabled by default).
+input long TelegramAllowedChatId = 0; // Private Telegram chat ID permitted to send signals.
+input int TelegramPollSeconds = 3; // Poll interval in seconds when Telegram intake is enabled.
 
 CPositionSizeCalculator* ExtDialog;
 
@@ -222,6 +223,7 @@ int Mouse_Last_X = 0, Mouse_Last_Y = 0; // For SL/TP hotkeys.
 color LongButtonColorAdjusted, ShortButtonColorAdjusted, TradeButtonColorAdjusted; // Based on the DarkMode setting.
 bool DetectedColorMode;
 HotkeyDef Hotkeys[HK_COUNT];
+bool PositionSizerTelegramActive=false;
 long PositionSizerTelegramOffset=0;
 datetime NextPositionSizerTelegramPoll=0;
 string PositionSizerTelegramToken="";
@@ -656,19 +658,30 @@ int OnInit()
         if (!EventSetTimer(1)) Print(TRANSLATION_MESSAGE_ERROR_SETTING_TIMER + ": ", GetLastError());
     }
 
+    // A Telegram setup problem only switches Telegram off; the position sizer keeps running.
+    PositionSizerTelegramActive=false;
+    PositionSizerTelegramToken="";
+    PositionSizerTelegramOffset=0;
     if (EnableTelegramSignals)
     {
-        if (TelegramAllowedChatId == 0 || TelegramPollSeconds < 2 || TelegramPollSeconds > 10)
-        { Print("Telegram intake requires a private chat ID and a poll interval from 2 to 10 seconds."); return INIT_PARAMETERS_INCORRECT; }
         string telegram_error="";
-        if (!ReadPositionSizerTelegramToken(PositionSizerTelegramToken,telegram_error)) { Print(telegram_error); return INIT_FAILED; }
-        PositionSizerTelegramOffset=LoadPositionSizerTelegramOffset();
-        NextPositionSizerTelegramPoll=TimeCurrent()+2;
-    }
-    else
-    {
-        PositionSizerTelegramToken="";
-        PositionSizerTelegramOffset=0;
+        if (TelegramAllowedChatId == 0)
+            telegram_error="Set TelegramAllowedChatId to your private chat ID (a number).";
+        else if (TelegramPollSeconds < 2 || TelegramPollSeconds > 10)
+            telegram_error="Set TelegramPollSeconds to a value from 2 to 10.";
+        else if (ReadPositionSizerTelegramToken(PositionSizerTelegramToken,telegram_error))
+        {
+            PositionSizerTelegramActive=true;
+            PositionSizerTelegramOffset=LoadPositionSizerTelegramOffset();
+            NextPositionSizerTelegramPoll=TimeCurrent()+2;
+            SetPositionSizerSignalStatus("Telegram signals are on. Send a signal to your bot.");
+        }
+        if (!PositionSizerTelegramActive)
+        {
+            PositionSizerTelegramToken="";
+            SetPositionSizerSignalStatus("Telegram is off: "+telegram_error,true);
+            Alert("Neo Position Sizer: Telegram signals are off. "+telegram_error);
+        }
     }
 
     if (ShowATROptions) ExtDialog.InitATR();
@@ -1274,7 +1287,7 @@ void OnTimer()
     ExtDialog.CheckAndRestoreLines(); // Check if any lines should be restored.
     if (GetTickCount64() - LastRecalculationTime < 1000) return; // Do not recalculate on timer if less than 1 second passed.
     ExtDialog.RefreshValues();
-    if (EnableTelegramSignals && TimeCurrent() >= NextPositionSizerTelegramPoll)
+    if (PositionSizerTelegramActive && TimeCurrent() >= NextPositionSizerTelegramPoll)
     {
         NextPositionSizerTelegramPoll=TimeCurrent()+TelegramPollSeconds;
         string signal_text="",telegram_error=""; long next_offset=PositionSizerTelegramOffset;
