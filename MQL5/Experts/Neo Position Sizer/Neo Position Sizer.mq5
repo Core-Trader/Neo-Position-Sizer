@@ -348,9 +348,12 @@ string TelegramPanelSummary()
     int count=(sets.TakeProfitLevel>0 ? MathMax(1,sets.TakeProfitsNumber) : 0);
     double targets[]; ArrayResize(targets,MathMax(count,1));
     for(int i=0;i<count;i++) targets[i]=(i==0 ? sets.TakeProfitLevel : (i<ArraySize(sets.TP) ? sets.TP[i] : 0));
+    // ArrayPositionSize holds the per-TP split the panel's Trade code will use.
+    string warning=(count>1 ? TelegramDroppedTPWarning(CountPlaceableTPs(ArrayPositionSize,sets.TakeProfitsNumber,MinLot),
+                                                       sets.TakeProfitsNumber) : "");
     return BuildTelegramTradeSummary(SymbolForTrading,buy,TelegramOrderName(buy),_Digits,sets.EntryLevel,sets.StopLossLevel,
                                      targets,count,sets.Risk,OutputRiskMoney,AccountCurrency,OutputPositionSize,LotStep_digits,
-                                     TelegramTradingOn());
+                                     TelegramTradingOn(),warning);
 }
 
 // Replies with the panel's current sizing; with Telegram trading on, it carries Trade/Cancel buttons.

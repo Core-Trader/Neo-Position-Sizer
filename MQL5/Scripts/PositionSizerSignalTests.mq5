@@ -80,6 +80,16 @@ void OnStart()
    string summary=BuildTelegramTradeSummary("USDJPY",true,"Buy Limit",3,159.153,157.916,tps,5,1.0,499.99,"EUR",0.26,2,true);
    Check(StringFind(summary,"USDJPY BUY Limit @ 159.153")>=0 && StringFind(summary,"5 TPs")>=0 &&
          StringFind(summary,"Risk 1.00% = 499.99 EUR")>=0 && StringFind(summary,"0.26 lots")>=0,"summary shows sizing");
+   // Dropped TPs: parts below the broker's minimum lot are skipped by the trade code.
+   double split[]={0.01,0.01,0.01,0,0};
+   Check(CountPlaceableTPs(split,5,0.01)==3,"three of five TPs are placeable");
+   Check(TelegramDroppedTPWarning(5,5)=="","no warning when all TPs fit");
+   string dropped=TelegramDroppedTPWarning(3,5);
+   Check(StringFind(dropped,"Only 3 of 5 TPs")>=0,"warning names placeable and total TPs");
+   Check(StringFind(TelegramDroppedTPWarning(0,5),"No TP")>=0,"warning when no TP fits");
+   string warned=BuildTelegramTradeSummary("USDJPY",true,"Buy Limit",3,159.153,157.916,tps,5,1.0,499.99,"EUR",0.03,2,true,dropped);
+   Check(StringFind(warned,dropped)>StringFind(warned,"0.03 lots") && StringFind(warned,dropped)<StringFind(warned,"Reply"),
+         "warning sits between the size and the reply hint");
    TelegramUpdate u; long next=0;
    string txt="{\"ok\":true,\"result\":[{\"update_id\":10,\"message\":{\"message_id\":5,\"from\":{\"id\":77},\"chat\":{\"id\":77,\"type\":\"private\"},\"text\":\"risk 0.5\"}}]}";
    Check(ParseTelegramUpdate(txt,77,u,next) && u.kind==TG_UPDATE_TEXT && u.text=="risk 0.5" && next==11,"text update parsed");

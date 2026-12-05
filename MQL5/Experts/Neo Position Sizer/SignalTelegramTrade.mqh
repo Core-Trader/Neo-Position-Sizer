@@ -55,10 +55,27 @@ bool ParseTelegramCallbackData(const string data,string &action,long &message_ke
    return true;
   }
 
+// The trade code skips any TP whose share of the size is below the broker's minimum lot.
+int CountPlaceableTPs(const double &sizes[],const int count,const double min_lot)
+  {
+   int placeable=0;
+   for(int i=0;i<count && i<ArraySize(sizes);i++)
+      if(sizes[i]>=min_lot-1e-9) placeable++;
+   return placeable;
+  }
+
+string TelegramDroppedTPWarning(const int placeable,const int total)
+  {
+   if(placeable>=total) return "";
+   if(placeable<=0) return "No TP can be placed at this size (below the broker's minimum lot). Raise the risk or lots.";
+   return StringFormat("Only %d of %d TPs can be placed at this size (broker's minimum lot); the farthest are skipped. Raise the risk or lots to place them all.",
+                       placeable,total);
+  }
+
 string BuildTelegramTradeSummary(const string symbol,const bool buy,const string order_name,const int digits,
                                  const double entry,const double stop_loss,const double &targets[],const int target_count,
                                  const double risk_percent,const double risk_money,const string currency,
-                                 const double lots,const int lot_digits,const bool trading_enabled)
+                                 const double lots,const int lot_digits,const bool trading_enabled,const string warning="")
   {
    // "Buy Limit" -> "Limit", "Instant market order" -> "Instant", so the header reads "BUY Limit".
    string kind=order_name;
@@ -74,6 +91,7 @@ string BuildTelegramTradeSummary(const string symbol,const bool buy,const string
    else text+="no TP\n";
    text+="Risk "+DoubleToString(risk_percent,2)+"% = "+DoubleToString(risk_money,2)+" "+currency+"\n";
    text+="Position size "+DoubleToString(lots,lot_digits)+" lots\n";
+   if(warning!="") text+=warning+"\n";
    text+="Reply \"risk 0.5\" or \"lots 0.2\" to change.";
    if(!trading_enabled) text+=" Place the trade from the panel.";
    return text;

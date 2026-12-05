@@ -65,6 +65,8 @@ Risk 1.00% = 499.99 EUR
 Position size 0.26 lots
 ```
 
+If the position size is too small to split across all TPs (each part must reach the broker's minimum lot), the summary adds a line such as "Only 3 of 5 TPs can be placed at this size". The trade then places only the nearest TPs, with the full calculated size. Raise the risk or lots if you want every TP.
+
 You can reply to change it. Neo updates the panel exactly as if you typed into its fields, then replies with the new numbers:
 
 - `risk 0.5` sets the risk to 0.5%.
