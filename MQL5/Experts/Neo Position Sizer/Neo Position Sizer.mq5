@@ -1,13 +1,15 @@
 //+------------------------------------------------------------------+
 //|                                               Position Sizer.mq5 |
 //|                                  Copyright © 2026, EarnForex.com |
-//|                               Modified by CoreTrader             |
 //|                                       https://www.earnforex.com/ |
+//|          Neo Position Sizer: modified by CoreTrader, based on    |
+//|          EarnForex Position Sizer 3.17                           |
 //+------------------------------------------------------------------+
 #property copyright "EarnForex.com"
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
 #define VERSION "3.18"
+#define UPSTREAM_POSITION_SIZER_VERSION "3.17" // EarnForex Position Sizer release this CoreTrader fork is based on.
 #property version VERSION
 
 #include "Translations\English.mqh"
@@ -20,6 +22,7 @@
 //#include "Translations\Spanish.mqh"
 //#include "Translations\Ukrainian.mqh"
 
+#property description "Neo Position Sizer by CoreTrader, based on EarnForex Position Sizer 3.17.\r\n"
 #property description DESCRIPTION_LINE_1
 #property description DESCRIPTION_LINE_2
 #property description DESCRIPTION_LINE_3
@@ -28,12 +31,13 @@
 bool ApplyPositionSizerSignalText(const string text,const string source);
 
 #include "SignalDashboard.mqh"
+#include "SignalInput.mqh"
+#include "SignalClipboard.mqh"
 #include "Position Sizer.mqh"
 #include "PortfolioRisk.mqh"
 #include "PortfolioMargin.mqh"
 #include "Position Sizer Trading.mqh"
 #include "TesterSupport.mqh"
-#include "SignalInput.mqh"
 #include "SignalReview.mqh"
 #include "SignalTelegram.mqh"
 
@@ -246,6 +250,37 @@ string LoadChartSwitchSignal()
     return text;
 }
 
+// The panel re-reads Entry, SL and TP from the chart lines on every recalculation
+// (CalculateSettingsBasedOnLines), so a signal is loaded by moving those lines,
+// exactly as a manual edit of the fields does.
+void LoadPositionSizerSignalLevels(const PositionSizerSignal &signal,const PositionSizerSuggestedOrder order)
+{
+    for(int i=0;i<10 && sets.TakeProfitsNumber<signal.target_count;i++) ExtDialog.OnClickBtnTakeProfitsNumberAdd();
+    for(int i=0;i<10 && sets.TakeProfitsNumber>signal.target_count;i++) ExtDialog.OnClickBtnTakeProfitsNumberRemove();
+    ENTRY_TYPE wanted=(order==SIGNAL_ORDER_INSTANT ? Instant:Pending);
+    for(int i=0;i<3 && sets.EntryType!=wanted;i++) ExtDialog.OnClickBtnOrderType(); // Same path as the Order type button.
+
+    sets.TradeDirection=(signal.buy ? Long:Short);
+    sets.ATRMultiplierSL=0; sets.ATRMultiplierTP=0; // Recomputed from the new lines when ATR options are shown.
+    sets.EntryLevel=signal.entry; sets.StopLossLevel=signal.stop_loss; sets.TakeProfitLevel=signal.targets[0];
+    sets.StopLoss=(int)MathRound(MathAbs(signal.entry-signal.stop_loss)/_Point);
+    sets.TakeProfit=(int)MathRound(MathAbs(signal.targets[0]-signal.entry)/_Point);
+    if(ArraySize(sets.TP)<signal.target_count) ArrayResize(sets.TP,signal.target_count);
+    for(int i=0;i<signal.target_count;i++) sets.TP[i]=signal.targets[i];
+
+    ObjectSetDouble(ChartID(),ObjectPrefix+"EntryLine",OBJPROP_PRICE,signal.entry);
+    ObjectSetDouble(ChartID(),ObjectPrefix+"StopLossLine",OBJPROP_PRICE,signal.stop_loss);
+    ObjectSetDouble(ChartID(),ObjectPrefix+"TakeProfitLine",OBJPROP_PRICE,signal.targets[0]);
+    for(int i=1;i<signal.target_count;i++)
+    {
+        ObjectSetDouble(ChartID(),ObjectPrefix+"TakeProfitLine"+IntegerToString(i),OBJPROP_PRICE,signal.targets[i]);
+        // In points mode the additional TPs are read back from their edit boxes.
+        if(sets.TPDistanceInPoints && i-1<ArraySize(ExtDialog.AdditionalTPEdits))
+            ExtDialog.AdditionalTPEdits[i-1].Text(IntegerToString((int)MathRound(MathAbs(signal.targets[i]-signal.entry)/_Point)));
+    }
+    ExtDialog.RefreshValues(); ExtDialog.MoveAndResize(); ChartRedraw();
+}
+
 bool ApplyPositionSizerSignalText(const string text,const string source)
 {
     PositionSizerSignal signal; string error="";
@@ -277,16 +312,7 @@ bool ApplyPositionSizerSignalText(const string text,const string source)
     PositionSizerSuggestedOrder latest_order=RecommendPositionSizerEntryType(signal,latest,tick_size,latest_reason);
     if(latest_order!=order)
       { SetPositionSizerSignalStatus("The quote changed the suggested order type. Submit the signal again for a fresh review.",true); return false; }
-    while(sets.TakeProfitsNumber<signal.target_count) ExtDialog.OnClickBtnTakeProfitsNumberAdd();
-    while(sets.TakeProfitsNumber>signal.target_count) ExtDialog.OnClickBtnTakeProfitsNumberRemove();
-    sets.TradeDirection=(signal.buy ? Long:Short);
-    sets.EntryType=(order==SIGNAL_ORDER_INSTANT ? Instant:Pending);
-    sets.SLDistanceInPoints=false; sets.TPDistanceInPoints=false; sets.StopLimitDistanceInPoints=false;
-    sets.ATRMultiplierSL=0; sets.ATRMultiplierTP=0;
-    sets.EntryLevel=signal.entry; sets.StopLossLevel=signal.stop_loss;
-    sets.TakeProfitLevel=signal.targets[0]; ArrayResize(sets.TP,signal.target_count);
-    for(int i=0;i<signal.target_count;i++) sets.TP[i]=signal.targets[i];
-    ExtDialog.RefreshValues(); ExtDialog.MoveAndResize(); ChartRedraw();
+    LoadPositionSizerSignalLevels(signal,order);
     SetPositionSizerSignalStatus("Signal values loaded from "+source+". Review the sizing results, then use the existing Trade button only when ready.");
     return true;
 }

@@ -1,7 +1,7 @@
 #ifndef CORETRADER_SIGNAL_TELEGRAM_MQH
 #define CORETRADER_SIGNAL_TELEGRAM_MQH
 
-// CoreTrader signal-intake addition for the upstream Position Sizer project.
+// Neo Position Sizer by CoreTrader, based on EarnForex Position Sizer 3.17: signal intake.
 
 string TelegramTokenPath="PositionSizer\\telegram_token.txt";
 string TelegramOffsetPath="PositionSizer\\telegram_offset.txt";

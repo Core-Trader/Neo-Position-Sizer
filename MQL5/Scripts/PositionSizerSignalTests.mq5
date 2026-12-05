@@ -56,5 +56,20 @@ void OnStart()
    string review=BuildPositionSizerReview(signal,"Telegram","USDJPY.pro",SIGNAL_ORDER_STOP,"Suggested stop");
    Check(StringFind(review,"Telegram signal review")>=0 && StringFind(review,"TP2:")>=0 &&
          StringFind(review,"No trade will be sent")>=0,"review displays source, targets, and safe action");
+   string copied="BUY USDJPY @ 159.153\r\nSL: 157.916\r\nTP: 159.330,\t159.506, 159.683, 159.860, 160.036\r\n";
+   string normalized=NormalizePositionSizerSignalText(copied);
+   Check(normalized=="BUY USDJPY @ 159.153 SL: 157.916 TP: 159.330, 159.506, 159.683, 159.860, 160.036",
+         "copied line breaks and tabs become single spaces");
+   string copied_piped="BUY USDJPY @ 159.153 |\nSL: 157.916 |\nTP: 159.330, 159.506, 159.683, 159.860, 160.036\n";
+   parsed=ParsePositionSizerSignal(NormalizePositionSizerSignalText(copied_piped),signal,error);
+   Check(parsed && signal.target_count==5 && MathAbs(signal.targets[4]-160.036)<0.0000001,
+         "multi-line copied signal keeps all five targets");
+   // Root-cause probe: a chart edit box cannot hold the full sample signal.
+   string probe="PS_SignalLengthProbe";
+   ObjectCreate(ChartID(),probe,OBJ_EDIT,0,0,0);
+   ObjectSetString(ChartID(),probe,OBJPROP_TEXT,example);
+   int kept=StringLen(ObjectGetString(ChartID(),probe,OBJPROP_TEXT));
+   ObjectDelete(ChartID(),probe);
+   PrintFormat("PROBE OBJ_EDIT kept %d of %d signal characters",kept,StringLen(example));
    PrintFormat("POSITION_SIZER_SIGNAL_TESTS passed=%d failed=%d",passed,failed);
   }

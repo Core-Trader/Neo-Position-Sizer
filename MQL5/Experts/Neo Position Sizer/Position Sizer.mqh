@@ -1,8 +1,9 @@
 //+------------------------------------------------------------------+
 //|                                               Position Sizer.mqh |
 //|                                  Copyright © 2026, EarnForex.com |
-//|                               Modified by CoreTrader             |
 //|                                       https://www.earnforex.com/ |
+//|          Neo Position Sizer: modified by CoreTrader, based on    |
+//|          EarnForex Position Sizer 3.17                           |
 //+------------------------------------------------------------------+
 #include "Defines.mqh"
 #include <ChartObjects\ChartObjectsTxtControls.mqh>
@@ -31,8 +32,7 @@ private:
     CButton          AdditionalTPButtonsIncrease[], AdditionalTPButtonsDecrease[];
     // Store ordered and named panel objects arranged by tabs.
     CPanelList       *MainTabList, *RiskTabList, *MarginTabList, *SwapsTabList, *TradingTabList, *PersistentList, *CostsPanelList; // PersisntentList can be potentially used for Strategy Tester event tracking in the future. CostsPanelList - the Costs side panel.
-    CButton          m_BtnSignalToggle, m_BtnSignalSubmit;
-    CEdit            m_EdtSignalPaste;
+    CButton          m_BtnSignalToggle, m_BtnSignalClipboard;
     CLabel           m_LblSignalStatus;
     bool             SignalPanelExpanded;
     CChartObjectButton OutsideCloseButtonsSwitchButton; // Switches chart corner for close buttons output.
@@ -241,7 +241,7 @@ private:
     void OnChangeChkCommentAutoSuffix();
     void OnClickBtnTabMain();
     void OnClickBtnSignalToggle();
-    void OnClickBtnSignalSubmit();
+    void OnClickBtnSignalClipboard();
     void OnClickBtnTabRisk();
     void OnClickBtnTabMargin();
     void OnClickBtnTabSwaps();
@@ -339,7 +339,7 @@ ON_EVENT(ON_CHANGE, m_ChkAskForConfirmation, OnChangeChkAskForConfirmation)
 ON_EVENT(ON_CHANGE, m_ChkCommentAutoSuffix, OnChangeChkCommentAutoSuffix)
 ON_EVENT(ON_CLICK, m_BtnTabMain, OnClickBtnTabMain)
 ON_EVENT(ON_CLICK, m_BtnSignalToggle, OnClickBtnSignalToggle)
-ON_EVENT(ON_CLICK, m_BtnSignalSubmit, OnClickBtnSignalSubmit)
+ON_EVENT(ON_CLICK, m_BtnSignalClipboard, OnClickBtnSignalClipboard)
 ON_EVENT(ON_CLICK, m_BtnTabRisk, OnClickBtnTabRisk)
 ON_EVENT(ON_CLICK, m_BtnTabMargin, OnClickBtnTabMargin)
 ON_EVENT(ON_CLICK, m_BtnTabSwaps, OnClickBtnTabSwaps)
@@ -953,18 +953,14 @@ bool CPositionSizeCalculator::CreateObjects()
     if (!ButtonCreate(MainTabList, m_BtnSignalToggle, first_column_start, y, panel_end, y + element_height,
                       "m_BtnSignalToggle", PositionSizerSignalToggleCaption(SignalPanelExpanded))) return false;
     y += element_height + v_spacing;
-    if (!EditCreate(MainTabList, m_EdtSignalPaste, first_column_start, y, panel_end, y + element_height,
-                    "m_EdtSignalPaste", "")) return false;
-    m_EdtSignalPaste.FontSize(5);
-    y += element_height + v_spacing;
-    if (!ButtonCreate(MainTabList, m_BtnSignalSubmit, first_column_start, y,
-                      first_column_start + normal_label_width, y + element_height, "m_BtnSignalSubmit", "Submit")) return false;
+    // MT5 edit boxes hold at most 63 characters, so the signal is read from the clipboard instead.
+    if (!ButtonCreate(MainTabList, m_BtnSignalClipboard, first_column_start, y, panel_end, y + element_height,
+                      "m_BtnSignalClipboard", "Paste from clipboard")) return false;
     y += element_height + v_spacing;
     if (!LabelCreate(MainTabList, m_LblSignalStatus, first_column_start, y, panel_end, y + element_height,
-                     "m_LblSignalStatus", "Paste a signal, then press Submit.")) return false;
+                     "m_LblSignalStatus", "Copy a signal, then press Paste from clipboard.")) return false;
     m_LblSignalStatus.FontSize(8);
-    m_EdtSignalPaste.Hide();
-    m_BtnSignalSubmit.Hide();
+    m_BtnSignalClipboard.Hide();
     m_LblSignalStatus.Hide();
     y += element_height + v_spacing;
 
@@ -2069,10 +2065,9 @@ void CPositionSizeCalculator::MoveAndResize()
         ref_point = signal_row;
         if (SignalPanelExpanded)
         {
-            m_EdtSignalPaste.Move(first_column_start, ref_point + col_height);
-            m_BtnSignalSubmit.Move(first_column_start, ref_point + 2 * col_height);
-            m_LblSignalStatus.Move(first_column_start, ref_point + 3 * col_height);
-            ref_point += 3 * col_height;
+            m_BtnSignalClipboard.Move(first_column_start, ref_point + col_height);
+            m_LblSignalStatus.Move(first_column_start, ref_point + 2 * col_height);
+            ref_point += 2 * col_height;
         }
     }
     m_LblURL.Move(m_LblURL.Left(), ref_point + col_height);
@@ -2878,14 +2873,12 @@ void CPositionSizeCalculator::ShowMain()
     m_BtnSignalToggle.Text(PositionSizerSignalToggleCaption(SignalPanelExpanded));
     if (SignalPanelExpanded)
     {
-        m_EdtSignalPaste.Show();
-        m_BtnSignalSubmit.Show();
+        m_BtnSignalClipboard.Show();
         m_LblSignalStatus.Show();
     }
     else
     {
-        m_EdtSignalPaste.Hide();
-        m_BtnSignalSubmit.Hide();
+        m_BtnSignalClipboard.Hide();
         m_LblSignalStatus.Hide();
     }
     m_LblURL.Show();
@@ -3253,23 +3246,28 @@ void CPositionSizeCalculator::OnClickBtnSignalToggle()
     m_BtnSignalToggle.Text(PositionSizerSignalToggleCaption(SignalPanelExpanded));
     if (SignalPanelExpanded)
     {
-        m_EdtSignalPaste.Show();
-        m_BtnSignalSubmit.Show();
+        m_BtnSignalClipboard.Show();
         m_LblSignalStatus.Show();
     }
     else
     {
-        m_EdtSignalPaste.Hide();
-        m_BtnSignalSubmit.Hide();
+        m_BtnSignalClipboard.Hide();
         m_LblSignalStatus.Hide();
     }
     MoveAndResize();
     ChartRedraw();
 }
 
-void CPositionSizeCalculator::OnClickBtnSignalSubmit()
+void CPositionSizeCalculator::OnClickBtnSignalClipboard()
 {
-    ApplyPositionSizerSignalText(m_EdtSignalPaste.Text(),"paste");
+    string text = "", error = "";
+    if (!ReadPositionSizerClipboardText(text, error))
+    {
+        SetSignalStatus(error, true);
+        ChartRedraw();
+        return;
+    }
+    ApplyPositionSizerSignalText(text, "clipboard");
 }
 
 void CPositionSizeCalculator::OnClickBtnTabMain()

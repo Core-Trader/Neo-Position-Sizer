@@ -1,7 +1,7 @@
 #ifndef CORETRADER_SIGNAL_REVIEW_MQH
 #define CORETRADER_SIGNAL_REVIEW_MQH
 
-// CoreTrader signal-intake addition for the upstream Position Sizer project.
+// Neo Position Sizer by CoreTrader, based on EarnForex Position Sizer 3.17: signal intake.
 
 string SuggestedOrderName(const PositionSizerSuggestedOrder order,const bool buy)
   {

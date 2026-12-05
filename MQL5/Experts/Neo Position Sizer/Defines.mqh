@@ -1,8 +1,9 @@
 //+------------------------------------------------------------------+
 //|                                                      Defines.mqh |
 //|                                  Copyright © 2026, EarnForex.com |
-//|                               Modified by CoreTrader             |
 //|                                       https://www.earnforex.com/ |
+//|          Neo Position Sizer: modified by CoreTrader, based on    |
+//|          EarnForex Position Sizer 3.17                           |
 //+------------------------------------------------------------------+
 #include <Controls\Button.mqh>
 #include <Controls\Dialog.mqh>
