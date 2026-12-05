@@ -52,7 +52,41 @@ Telegram intake is off by default. Signals from Telegram go through the same sym
 
 If something is missing, Neo keeps running with Telegram switched off and shows an alert that says what to fix, including the full path for the token file.
 
-Telegram only accepts messages from your private chat; groups and channels are ignored, so forward channel signals to your bot. Telegram does not approve or place trades. You must still review the values and use the separate **Trade** button yourself.
+Telegram only accepts messages from your private chat; groups and channels are ignored, so forward channel signals to your bot.
+
+### Sizing replies
+
+After a Telegram signal loads, Neo replies with the sizing it calculated, for example:
+
+```text
+USDJPY BUY Limit @ 159.153
+SL 157.916 | 5 TPs (159.330 ... 160.036)
+Risk 1.00% = 499.99 EUR
+Position size 0.26 lots
+```
+
+You can reply to change it. Neo updates the panel exactly as if you typed into its fields, then replies with the new numbers:
+
+- `risk 0.5` sets the risk to 0.5%.
+- `lots 0.2` sets the position size to 0.2 lots.
+- `status` sends the current sizing again.
+
+### Place trades from Telegram (optional)
+
+By default, Telegram cannot place trades: you place them with the panel's **Trade** button. To also trade from Telegram, set `AllowTelegramTrading` to `true` in the same input group. The panel's **Trade** button keeps working either way.
+
+With Telegram trading on:
+
+- A Telegram signal loads straight into the panel, without the MT5 review window, and the sizing reply carries **Trade** and **Cancel** buttons.
+- If the signal is for another symbol, Neo asks in Telegram, with **Switch chart** and **Cancel** buttons.
+- **Trade** places the trade with the panel's current values. If **Ask for confirmation** is ticked on the panel's Trading tab, Neo first sends a final summary with **Confirm** and **Back** buttons.
+- Neo then replies with the orders or positions it placed, or says that nothing was placed. In that case, the MT5 Experts log has the reason (trading limits, market closed, broker rejection).
+- **Cancel** removes the buttons and leaves the panel unchanged.
+- Only the newest message's buttons work. Buttons on older messages, or from before Neo restarted, answer "This signal is no longer active".
+- Typed replies never place trades; only the buttons do.
+- The panel's trading limits (maximum risk, position size, number of trades, margin, and so on) apply to Telegram trades too.
+
+**Security:** with Telegram trading on, anyone who controls your allowlisted Telegram account can place trades on this MT5 account. Protect Telegram with a passcode and two-step verification, and keep `telegram_token.txt` private.
 
 ## If something goes wrong
 
@@ -60,6 +94,8 @@ Telegram only accepts messages from your private chat; groups and channels are i
 - **The getUpdates page shows `"result":[]`:** Press **Start** in the bot chat and send a new message, then refresh. If it stays empty, another program (or Neo with Telegram on) is already reading the bot’s messages; use @userinfobot instead.
 - **The getUpdates page shows `Unauthorized` or `Not Found`:** The token in the address is wrong. Keep `bot` directly before the token.
 - **No Telegram signal arrives:** Check `EnableTelegramSignals`, the private chat ID, WebRequest permission, and the Experts log. If the bot ever had a webhook, open `https://api.telegram.org/botYOUR_TOKEN/deleteWebhook` once.
+- **Trade button answers "This signal is no longer active":** use the buttons on the newest message, or send `status` for a fresh one.
+- **"No order was placed":** check the MT5 Experts log; common causes are the market being closed, Algo Trading being off, or a panel trading limit.
 - **Symbol not found or ambiguous:** Check the broker’s Market Watch symbol names. Neo only accepts a unique broker match.
 - **Values did not load:** Read the status under the signal area. A rejected or cancelled signal leaves your current fields unchanged.
 - **Clipboard paste asks for DLL imports:** press F7, open **Dependencies**, tick **Allow DLL imports**, and paste again.
