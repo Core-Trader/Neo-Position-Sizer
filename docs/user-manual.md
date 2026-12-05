@@ -37,22 +37,56 @@ Select **Hide signal** to collapse the paste area.
 
 Telegram intake is off by default. Signals from Telegram go through the same symbol checks, order suggestion, review, and field-loading flow as pasted signals.
 
-1. **Create a bot.** In Telegram, message **@BotFather**, send `/newbot`, and follow the prompts. Copy the token it gives you (it looks like `123456789:AAE…`). Use a bot only for Neo Position Sizer: two programs reading the same bot take each other’s messages.
-2. **Find your chat ID.** Open a private chat with your new bot, press **Start**, and send it any message, such as `hi`. Then paste this into your browser’s address bar, with your token straight after the word `bot` (no space):
+1. **Create a bot** and copy its token (see [Create your Telegram bot](#create-your-telegram-bot)).
+2. **Find your chat ID** (see [Find your chat ID](#find-your-chat-id)).
+3. **Allow Telegram in MT5.** Select **Tools → Options → Expert Advisors**, tick **Allow WebRequest for listed URL**, and add `https://api.telegram.org`.
+4. **Save the token.** In MT5, select **File → Open Data Folder**, then open `MQL5\Files\PositionSizer` (Neo creates this folder the first time it runs). Create `telegram_token.txt` there containing only the token on one line, without the word `bot`. If Windows hides file extensions, make sure the file is not saved as `telegram_token.txt.txt`. Keep this file private and out of GitHub.
+5. **Turn it on.** Press **F7** on the chart and open **Inputs**. The Telegram options are at the end, under **Neo Position Sizer: Telegram signals**. Set `EnableTelegramSignals` to `true`, `TelegramAllowedChatId` to your chat ID, and keep `TelegramPollSeconds` at 3 (2 to 10 is allowed). Select **OK**.
+6. **Send a signal** to your bot in the private chat. Within a few seconds, Neo opens the review window (or, with Telegram trading on, replies with the sizing and buttons).
+
+If something is missing, Neo keeps running with Telegram switched off and shows an alert that says what to fix, including the full path for the token file.
+
+Telegram only accepts messages from your private chat; groups and channels are ignored, so forward channel signals to your bot.
+
+### Create your Telegram bot
+
+A bot is a Telegram account that a program, here Neo, reads and writes through. You create it once, on your phone or computer.
+
+1. In Telegram, tap the search bar and search for **@BotFather**. Pick the one with the blue verified tick.
+2. Open it and tap **Start**.
+3. Send `/newbot`.
+4. BotFather asks for a **name**. This is what you see in the chat list; anything works, for example `Neo Signals`.
+5. BotFather asks for a **username**. It must be unique and end in `bot`, for example `neo_signals_1234_bot`. If it is taken, try another.
+6. BotFather replies with a message containing your **token**, a line like `123456789:AAEabc…xyz`. Copy all of it (it is long; copy it in full, without spaces).
+
+Keep the token private: anyone who has it can read and send messages as your bot. If it ever leaks, send `/revoke` to @BotFather, pick the bot, and save the new token in `telegram_token.txt`.
+
+Use this bot only for Neo Position Sizer. Two programs reading the same bot take each other’s messages.
+
+### Find your chat ID
+
+The chat ID is the number of your private chat with the bot. Neo only accepts messages and button taps from this chat. Use either method.
+
+**Quick method: @userinfobot**
+
+1. In Telegram, search for **@userinfobot**, open it and tap **Start**.
+2. It replies with your details. The number after **Id** is your chat ID (for example `987654321`).
+
+**Browser method: getUpdates**
+
+1. In Telegram, open your new bot (search for its username), tap **Start**, and send it any message, such as `hi`.
+2. On your computer, paste this into your browser’s address bar. Replace `YOUR_TOKEN` with your token, keeping the word `bot` directly in front of it with no space:
 
    ```text
    https://api.telegram.org/botYOUR_TOKEN/getUpdates
    ```
 
-   Find `"chat":{"id":` on the page; the number after it is your chat ID. Shortcut: message **@userinfobot** in Telegram, which replies with the same number.
-3. **Allow Telegram in MT5.** Select **Tools → Options → Expert Advisors**, tick **Allow WebRequest for listed URL**, and add `https://api.telegram.org`.
-4. **Save the token.** In MT5, select **File → Open Data Folder**, then open `MQL5\Files\PositionSizer` (Neo creates this folder the first time it runs). Create `telegram_token.txt` there containing only the token on one line, without the word `bot`. If Windows hides file extensions, make sure the file is not saved as `telegram_token.txt.txt`. Keep this file private and out of GitHub.
-5. **Turn it on.** Press **F7** on the chart and open **Inputs**. The Telegram options are at the end, under **Neo Position Sizer: Telegram signals**. Set `EnableTelegramSignals` to `true`, `TelegramAllowedChatId` to your chat ID, and keep `TelegramPollSeconds` at 3 (2 to 10 is allowed). Select **OK**.
-6. **Send a signal** to your bot in the private chat. Within a few seconds, Neo opens the review window.
+   For example: `https://api.telegram.org/bot123456789:AAEabc…xyz/getUpdates`.
+3. Press **Enter**. The page shows text. Find `"chat":{"id":`; the number right after it is your chat ID. Copy only the digits.
 
-If something is missing, Neo keeps running with Telegram switched off and shows an alert that says what to fix, including the full path for the token file.
+If the page shows `"result":[]`, send the bot another message and refresh. This method only works while Neo’s Telegram option is off; once Neo is running, it reads the messages first, so use @userinfobot instead. If the page says `Unauthorized` or `Not Found`, the token in the address is wrong or `bot` is missing in front of it.
 
-Telegram only accepts messages from your private chat; groups and channels are ignored, so forward channel signals to your bot.
+Your chat ID is a plain number for a private chat. A number starting with `-` belongs to a group or channel, which Neo ignores.
 
 ### Sizing replies
 
