@@ -1,0 +1,134 @@
+#ifndef CORETRADER_SIGNAL_INPUT_MQH
+#define CORETRADER_SIGNAL_INPUT_MQH
+
+// CoreTrader signal-intake addition for the upstream Position Sizer project.
+
+#define SIGNAL_INPUT_MAX_TARGETS 5
+
+struct PositionSizerSignal
+  {
+   bool buy;
+   string symbol;
+   double entry;
+   double stop_loss;
+   int target_count;
+   double targets[SIGNAL_INPUT_MAX_TARGETS];
+  };
+
+enum PositionSizerSuggestedOrder
+  {
+   SIGNAL_ORDER_INSTANT,
+   SIGNAL_ORDER_LIMIT,
+   SIGNAL_ORDER_STOP
+  };
+
+bool SignalInputNumber(const string source,double &value)
+  {
+   string text=source; StringTrimLeft(text); StringTrimRight(text);
+   if(text=="") return false;
+   int dots=0,digits=0;
+   for(int i=0;i<StringLen(text);i++)
+     {
+      ushort c=StringGetCharacter(text,i);
+      if(c=='.') { dots++; if(dots>1) return false; continue; }
+      if(c<'0' || c>'9') return false;
+      digits++;
+     }
+   if(digits==0) return false;
+   value=StringToDouble(text);
+   return MathIsValidNumber(value) && value>0;
+  }
+
+bool ParsePositionSizerSignal(const string source,PositionSizerSignal &signal,string &error)
+  {
+   ZeroMemory(signal); error="";
+   string sections[]; int section_count=StringSplit(source,'|',sections);
+   if(section_count!=3) { error="Use: BUY SYMBOL @ entry | SL: price | TP: price, price..."; return false; }
+   string head=sections[0]; StringTrimLeft(head); StringTrimRight(head);
+   StringReplace(head,"@"," @ ");
+   string parts[]; ushort space=' '; int part_count=StringSplit(head,space,parts);
+   string tokens[]; ArrayResize(tokens,0);
+   for(int i=0;i<part_count;i++)
+     { string token=parts[i]; StringTrimLeft(token); StringTrimRight(token); if(token!="") { int n=ArraySize(tokens); ArrayResize(tokens,n+1); tokens[n]=token; } }
+   if(ArraySize(tokens)!=4 || tokens[2]!="@") { error="Include direction, symbol, and entry as: BUY SYMBOL @ price."; return false; }
+   string side=tokens[0]; StringToUpper(side);
+   if(side=="BUY" || side=="LONG") signal.buy=true;
+   else if(side=="SELL" || side=="SHORT") signal.buy=false;
+   else { error="Direction must be BUY, SELL, LONG, or SHORT."; return false; }
+   signal.symbol=tokens[1];
+   if(signal.symbol=="" || !SignalInputNumber(tokens[3],signal.entry)) { error="Enter a valid positive entry price."; return false; }
+   string sl=sections[1]; StringTrimLeft(sl); StringTrimRight(sl); StringToUpper(sl);
+   if(StringFind(sl,"SL:")!=0) { error="The second field must be SL: price."; return false; }
+   sl=StringSubstr(sl,3);
+   if(!SignalInputNumber(sl,signal.stop_loss)) { error="Enter a valid positive stop-loss price."; return false; }
+   string tp=sections[2]; StringTrimLeft(tp); StringTrimRight(tp); StringToUpper(tp);
+   if(StringFind(tp,"TP:")!=0) { error="The third field must be TP: followed by target prices."; return false; }
+   tp=StringSubstr(tp,3); string targets[]; int count=StringSplit(tp,',',targets);
+   if(count<1 || count>SIGNAL_INPUT_MAX_TARGETS) { error="Provide between one and five take-profit prices."; return false; }
+   signal.target_count=count;
+   for(int i=0;i<count;i++)
+     {
+      if(!SignalInputNumber(targets[i],signal.targets[i])) { error="Every take-profit must be a positive price."; return false; }
+      if(i>0 && ((signal.buy && signal.targets[i]<=signal.targets[i-1]) || (!signal.buy && signal.targets[i]>=signal.targets[i-1])))
+        { error="Take-profit prices must increase for BUY and decrease for SELL."; return false; }
+     }
+   if(signal.buy && (signal.stop_loss>=signal.entry || signal.targets[0]<=signal.entry))
+     { error="For BUY, the stop must be below entry and every target above entry."; return false; }
+   if(!signal.buy && (signal.stop_loss<=signal.entry || signal.targets[0]>=signal.entry))
+     { error="For SELL, the stop must be above entry and every target below entry."; return false; }
+   return true;
+  }
+
+bool MatchPositionSizerSymbolCandidates(const string requested,const string &symbols[],string &resolved,bool &ambiguous)
+  {
+   resolved=""; ambiguous=false;
+   string needle=requested; StringToUpper(needle);
+   for(int i=0;i<ArraySize(symbols);i++)
+     {
+      string name=symbols[i]; string normalized=name; StringToUpper(normalized);
+      if(normalized==needle) { resolved=name; return true; }
+     }
+   string candidate=""; int matches=0; int needle_length=StringLen(needle);
+   for(int i=0;i<ArraySize(symbols);i++)
+     {
+      string name=symbols[i]; string normalized=name; StringToUpper(normalized);
+      int name_length=StringLen(normalized);
+      bool prefix=(name_length>needle_length && StringSubstr(normalized,0,needle_length)==needle);
+      bool suffix=(name_length>needle_length && StringSubstr(normalized,name_length-needle_length)==needle);
+      if(prefix || suffix) { candidate=name; matches++; }
+     }
+   if(matches==1) { resolved=candidate; return true; }
+   ambiguous=(matches>1); return false;
+  }
+
+bool ResolvePositionSizerSignalSymbol(const string requested,string &resolved,bool &ambiguous)
+  {
+   resolved=""; ambiguous=false;
+   if(SymbolSelect(requested,true)) { resolved=requested; return true; }
+   int total=SymbolsTotal(false); string symbols[]; ArrayResize(symbols,total);
+   for(int i=0;i<total;i++) symbols[i]=SymbolName(i,false);
+   if(!MatchPositionSizerSymbolCandidates(requested,symbols,resolved,ambiguous)) return false;
+   if(SymbolSelect(resolved,true)) return true;
+   resolved=""; return false;
+  }
+
+PositionSizerSuggestedOrder RecommendPositionSizerEntryType(const PositionSizerSignal &signal,const MqlTick &tick,
+                                                              const double tick_size,string &reason)
+  {
+   double quote=(signal.buy ? tick.ask:tick.bid);
+   if(quote<=0 || signal.entry<=0) { reason="No usable live quote; review the entry manually."; return SIGNAL_ORDER_LIMIT; }
+   // Decimal prices such as 159.153 - 159.152 can land a few binary
+   // floating-point units above one tick. Keep the one-tick boundary inclusive.
+   double near_quote_tolerance=MathMax(tick_size,0.00000001)+1e-12*MathMax(1.0,MathAbs(quote));
+   if(MathAbs(signal.entry-quote)<=near_quote_tolerance)
+     { reason="The signal entry is within one trade tick of the executable quote."; return SIGNAL_ORDER_INSTANT; }
+   if(signal.buy)
+     {
+      if(signal.entry>tick.ask) { reason="BUY entry is above Ask, so a Buy Stop is suggested."; return SIGNAL_ORDER_STOP; }
+      reason="BUY entry is below Ask, so a Buy Limit is suggested."; return SIGNAL_ORDER_LIMIT;
+     }
+   if(signal.entry>tick.bid) { reason="SELL entry is above Bid, so a Sell Limit is suggested."; return SIGNAL_ORDER_LIMIT; }
+   reason="SELL entry is below Bid, so a Sell Stop is suggested."; return SIGNAL_ORDER_STOP;
+  }
+
+#endif
