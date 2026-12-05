@@ -37,22 +37,94 @@ Select **Hide signal** to collapse the paste area.
 
 Telegram intake is off by default. Signals from Telegram go through the same symbol checks, order suggestion, review, and field-loading flow as pasted signals.
 
-1. **Create a bot.** In Telegram, message **@BotFather**, send `/newbot`, and follow the prompts. Copy the token it gives you (it looks like `123456789:AAE…`). Use a bot only for Neo Position Sizer: two programs reading the same bot take each other’s messages.
-2. **Find your chat ID.** Open a private chat with your new bot, press **Start**, and send it any message, such as `hi`. Then paste this into your browser’s address bar, with your token straight after the word `bot` (no space):
+1. **Create a bot** and copy its token (see [Create your Telegram bot](#create-your-telegram-bot)).
+2. **Find your chat ID** (see [Find your chat ID](#find-your-chat-id)).
+3. **Allow Telegram in MT5.** Select **Tools → Options → Expert Advisors**, tick **Allow WebRequest for listed URL**, and add `https://api.telegram.org`.
+4. **Save the token.** In MT5, select **File → Open Data Folder**, then open `MQL5\Files\PositionSizer` (Neo creates this folder the first time it runs). Create `telegram_token.txt` there containing only the token on one line, without the word `bot`. If Windows hides file extensions, make sure the file is not saved as `telegram_token.txt.txt`. Keep this file private and out of GitHub.
+5. **Turn it on.** Press **F7** on the chart and open **Inputs**. The Telegram options are at the end, under **Neo Position Sizer: Telegram signals**. Set `EnableTelegramSignals` to `true`, `TelegramAllowedChatId` to your chat ID, and keep `TelegramPollSeconds` at 3 (2 to 10 is allowed). Select **OK**.
+6. **Send a signal** to your bot in the private chat. Within a few seconds, Neo opens the review window (or, with Telegram trading on, replies with the sizing and buttons).
+
+If something is missing, Neo keeps running with Telegram switched off and shows an alert that says what to fix, including the full path for the token file.
+
+Telegram only accepts messages from your private chat; groups and channels are ignored, so forward channel signals to your bot.
+
+### Create your Telegram bot
+
+A bot is a Telegram account that a program, here Neo, reads and writes through. You create it once, on your phone or computer.
+
+1. In Telegram, tap the search bar and search for **@BotFather**. Pick the one with the blue verified tick.
+2. Open it and tap **Start**.
+3. Send `/newbot`.
+4. BotFather asks for a **name**. This is what you see in the chat list; anything works, for example `Neo Signals`.
+5. BotFather asks for a **username**. It must be unique and end in `bot`, for example `neo_signals_1234_bot`. If it is taken, try another.
+6. BotFather replies with a message containing your **token**, a line like `123456789:AAEabc…xyz`. Copy all of it (it is long; copy it in full, without spaces).
+
+Keep the token private: anyone who has it can read and send messages as your bot. If it ever leaks, send `/revoke` to @BotFather, pick the bot, and save the new token in `telegram_token.txt`.
+
+Use this bot only for Neo Position Sizer. Two programs reading the same bot take each other’s messages.
+
+### Find your chat ID
+
+The chat ID is the number of your private chat with the bot. Neo only accepts messages and button taps from this chat. Use either method.
+
+**Quick method: @userinfobot**
+
+1. In Telegram, search for **@userinfobot**, open it and tap **Start**.
+2. It replies with your details. The number after **Id** is your chat ID (for example `987654321`).
+
+**Browser method: getUpdates**
+
+1. In Telegram, open your new bot (search for its username), tap **Start**, and send it any message, such as `hi`.
+2. On your computer, paste this into your browser’s address bar. Replace `YOUR_TOKEN` with your token, keeping the word `bot` directly in front of it with no space:
 
    ```text
    https://api.telegram.org/botYOUR_TOKEN/getUpdates
    ```
 
-   Find `"chat":{"id":` on the page; the number after it is your chat ID. Shortcut: message **@userinfobot** in Telegram, which replies with the same number.
-3. **Allow Telegram in MT5.** Select **Tools → Options → Expert Advisors**, tick **Allow WebRequest for listed URL**, and add `https://api.telegram.org`.
-4. **Save the token.** In MT5, select **File → Open Data Folder**, then open `MQL5\Files\PositionSizer` (Neo creates this folder the first time it runs). Create `telegram_token.txt` there containing only the token on one line, without the word `bot`. If Windows hides file extensions, make sure the file is not saved as `telegram_token.txt.txt`. Keep this file private and out of GitHub.
-5. **Turn it on.** Press **F7** on the chart and open **Inputs**. The Telegram options are at the end, under **Neo Position Sizer: Telegram signals**. Set `EnableTelegramSignals` to `true`, `TelegramAllowedChatId` to your chat ID, and keep `TelegramPollSeconds` at 3 (2 to 10 is allowed). Select **OK**.
-6. **Send a signal** to your bot in the private chat. Within a few seconds, Neo opens the review window.
+   For example: `https://api.telegram.org/bot123456789:AAEabc…xyz/getUpdates`.
+3. Press **Enter**. The page shows text. Find `"chat":{"id":`; the number right after it is your chat ID. Copy only the digits.
 
-If something is missing, Neo keeps running with Telegram switched off and shows an alert that says what to fix, including the full path for the token file.
+If the page shows `"result":[]`, send the bot another message and refresh. This method only works while Neo’s Telegram option is off; once Neo is running, it reads the messages first, so use @userinfobot instead. If the page says `Unauthorized` or `Not Found`, the token in the address is wrong or `bot` is missing in front of it.
 
-Telegram only accepts messages from your private chat; groups and channels are ignored, so forward channel signals to your bot. Telegram does not approve or place trades. You must still review the values and use the separate **Trade** button yourself.
+Your chat ID is a plain number for a private chat. A number starting with `-` belongs to a group or channel, which Neo ignores.
+
+### Sizing replies
+
+After a Telegram signal loads, Neo replies with the sizing it calculated, for example:
+
+```text
+USDJPY BUY Limit @ 159.153
+SL 157.916 | 5 TPs (159.330 ... 160.036)
+Risk 1.00% = 499.99 EUR
+Position size 0.26 lots
+```
+
+If the position size is too small to split across all TPs (each part must reach the broker's minimum lot), the summary adds a line such as "Only 3 of 5 TPs can be placed at this size". The trade then places only the nearest TPs, with the full calculated size. Raise the risk or lots if you want every TP.
+
+You can reply to change it. Neo updates the panel exactly as if you typed into its fields, then replies with the new numbers:
+
+- `risk 0.5` sets the risk to 0.5%.
+- `lots 0.2` sets the position size to 0.2 lots.
+- `status` sends the current sizing again.
+
+### Place trades from Telegram (optional)
+
+By default, Telegram cannot place trades: you place them with the panel's **Trade** button. To also trade from Telegram, set `AllowTelegramTrading` to `true` in the same input group. The panel's **Trade** button keeps working either way.
+
+With Telegram trading on:
+
+- A Telegram signal loads straight into the panel, without the MT5 review window, and the sizing reply carries **Trade** and **Cancel** buttons.
+- If the signal is for another symbol, Neo asks in Telegram, with **Switch chart** and **Cancel** buttons.
+- **Trade** places the trade with the panel's current values. If **Ask for confirmation** is ticked on the panel's Trading tab, Neo first sends a final summary with **Confirm** and **Back** buttons.
+- Neo then replies with the orders or positions it placed, or says that nothing was placed. In that case, the MT5 Experts log has the reason (trading limits, market closed, broker rejection).
+- **Cancel** removes the buttons and places nothing. The signal's values stay on the panel, so you can still trade from the PC; the next signal replaces them. **Cancel** on a **Switch chart** question leaves the chart and panel unchanged.
+- If the panel's symbol, direction, order type, entry, stop loss, number of TPs or position size changed after the message was sent, **Trade** places nothing. Neo says so and sends a fresh summary with new buttons. For instant orders, the entry and position size follow the live price, as with the panel's own **Trade** button.
+- On a netting account, a trade that adds to your existing position is reported as placed, with the added lots.
+- Only the newest message's buttons work. Buttons on older messages, or from before Neo restarted, answer "This signal is no longer active".
+- Typed replies never place trades; only the buttons do.
+- The panel's trading limits (maximum risk, position size, number of trades, margin, and so on) apply to Telegram trades too.
+
+**Security:** with Telegram trading on, anyone who controls your allowlisted Telegram account can place trades on this MT5 account. Protect Telegram with a passcode and two-step verification, and keep `telegram_token.txt` private.
 
 ## If something goes wrong
 
@@ -60,6 +132,8 @@ Telegram only accepts messages from your private chat; groups and channels are i
 - **The getUpdates page shows `"result":[]`:** Press **Start** in the bot chat and send a new message, then refresh. If it stays empty, another program (or Neo with Telegram on) is already reading the bot’s messages; use @userinfobot instead.
 - **The getUpdates page shows `Unauthorized` or `Not Found`:** The token in the address is wrong. Keep `bot` directly before the token.
 - **No Telegram signal arrives:** Check `EnableTelegramSignals`, the private chat ID, WebRequest permission, and the Experts log. If the bot ever had a webhook, open `https://api.telegram.org/botYOUR_TOKEN/deleteWebhook` once.
+- **Trade button answers "This signal is no longer active":** use the buttons on the newest message, or send `status` for a fresh one.
+- **"No order was placed":** check the MT5 Experts log; common causes are the market being closed, Algo Trading being off, or a panel trading limit.
 - **Symbol not found or ambiguous:** Check the broker’s Market Watch symbol names. Neo only accepts a unique broker match.
 - **Values did not load:** Read the status under the signal area. A rejected or cancelled signal leaves your current fields unchanged.
 - **Clipboard paste asks for DLL imports:** press F7, open **Dependencies**, tick **Allow DLL imports**, and paste again.

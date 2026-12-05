@@ -141,4 +141,28 @@ PositionSizerSuggestedOrder RecommendPositionSizerEntryType(const PositionSizerS
    reason="SELL entry is below Bid, so a Sell Stop is suggested."; return SIGNAL_ORDER_STOP;
   }
 
+// The chart-switch draft: the source on line 1, the signal on the following lines. FILE_TXT splits
+// lines at "\r\n", so both are written that way and the signal's own line breaks survive.
+bool WriteSignalDraft(const string path,const string source,const string text)
+  {
+   FolderCreate("PositionSizer");
+   int handle=FileOpen(path,FILE_WRITE|FILE_TXT|FILE_ANSI);
+   if(handle==INVALID_HANDLE) return false;
+   string body=text; StringReplace(body,"\r\n","\n"); StringReplace(body,"\n","\r\n");
+   uint bytes=FileWriteString(handle,source+"\r\n"+body); FileFlush(handle); FileClose(handle);
+   return bytes>0;
+  }
+
+string ReadSignalDraft(const string path,string &source)
+  {
+   source="";
+   int handle=FileOpen(path,FILE_READ|FILE_TXT|FILE_ANSI);
+   if(handle==INVALID_HANDLE) return "";
+   source=FileReadString(handle);
+   string text="";
+   for(int line=0;!FileIsEnding(handle);line++) text+=(line==0 ? "" : "\n")+FileReadString(handle);
+   FileClose(handle);
+   return text;
+  }
+
 #endif
