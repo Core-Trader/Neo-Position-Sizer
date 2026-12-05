@@ -92,6 +92,34 @@ void OnStart()
    Check(ParseTelegramUpdate(group,77,u,next) && u.kind==TG_UPDATE_NONE,"group message ignored");
    Check(!ParseTelegramUpdate("{\"ok\":true,\"result\":[]}",77,u,next),"empty result");
    Check(StringFind(TelegramKeyboard("Trade","trade:9","Cancel","cancel:9"),"\"callback_data\":\"trade:9\"")>=0,"keyboard json");
+   // Review fix 1: a swipe-reply carries the quoted message's text first; the user's own text must win.
+   string reply="{\"ok\":true,\"result\":[{\"update_id\":20,\"message\":{\"message_id\":30,\"from\":{\"id\":77},\"chat\":{\"id\":77,\"type\":\"private\"},\"date\":1,"
+                "\"reply_to_message\":{\"message_id\":29,\"chat\":{\"id\":77,\"type\":\"private\"},\"text\":\"BUY USDJPY @ 159.153 | SL: 157.916 | TP: 159.330\"},"
+                "\"quote\":{\"text\":\"Risk 1.00%\",\"position\":0},\"text\":\"risk 0.5\"}}]}";
+   Check(ParseTelegramUpdate(reply,77,u,next) && u.kind==TG_UPDATE_TEXT && u.text=="risk 0.5","reply uses the typed text, not the quoted one");
+   string tricky="{\"ok\":true,\"result\":[{\"update_id\":21,\"message\":{\"message_id\":31,\"chat\":{\"id\":77,\"type\":\"private\"},"
+                 "\"reply_to_message\":{\"text\":\"a } \\\"text\\\": x {\"},\"text\":\"status\"}}]}";
+   Check(ParseTelegramUpdate(tricky,77,u,next) && u.text=="status","braces and quotes inside quoted text are skipped");
+   // Review fix 2: a Trade tap must not trade values that differ from what the message showed.
+   TelegramOfferSnapshot shown={"USDJPY",true,1,159.153,157.916,5,0.26};
+   TelegramOfferSnapshot same=shown, moved=shown, other=shown, resized=shown;
+   moved.entry=159.200; other.symbol="EURUSD"; resized.lots=0.30;
+   Check(TelegramSnapshotsMatch(shown,same),"unchanged panel matches the offer");
+   Check(!TelegramSnapshotsMatch(shown,moved) && !TelegramSnapshotsMatch(shown,other) && !TelegramSnapshotsMatch(shown,resized),
+         "changed entry, symbol or size does not match");
+   // Review fix 3: added volume on an existing (netting) position counts as placed.
+   ulong bt[]={5}; double bv[]={0.10}; ulong at[]={5}; double av[]={0.36};
+   string netting=TelegramTradeResultText(bt,bv,at,av,"USDJPY",2);
+   Check(StringFind(netting,"0.26")>=0 && StringFind(netting,"No order")<0,"netting volume increase reported as placed");
+   ulong at2[]={5,8}; double av2[]={0.10,0.26};
+   string fresh=TelegramTradeResultText(bt,bv,at2,av2,"USDJPY",2);
+   Check(StringFind(fresh,"#8")>=0 && StringFind(fresh,"0.26")>=0,"new ticket reported");
+   ulong none_t[]={5}; double none_v[]={0.10};
+   Check(StringFind(TelegramTradeResultText(bt,bv,none_t,none_v,"USDJPY",2),"No order was placed")==0,"nothing placed reported");
+   // Review fix 4: the chart-switch draft keeps both the source and the signal.
+   string draft_source="";
+   Check(WriteSignalDraft("PositionSizer\\test_draft.txt","Telegram",example) &&
+         ReadSignalDraft("PositionSizer\\test_draft.txt",draft_source)==example && draft_source=="Telegram","draft round trip");
    // Root-cause probe: a chart edit box cannot hold the full sample signal.
    string probe="PS_SignalLengthProbe";
    ObjectCreate(ChartID(),probe,OBJ_EDIT,0,0,0);

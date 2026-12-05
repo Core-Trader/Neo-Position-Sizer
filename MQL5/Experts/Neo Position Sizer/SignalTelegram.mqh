@@ -80,6 +80,45 @@ bool JsonStringAfter(const string json,const string key,const int from,int &posi
    return false;
   }
 
+// Returns the index just past the JSON string that opens at position (a '"'), or -1.
+int JsonSkipString(const string json,const int position)
+  {
+   int i=position+1;
+   while(i<StringLen(json))
+     {
+      ushort c=StringGetCharacter(json,i++);
+      if(c=='\\') { i++; continue; }
+      if(c=='"') return i;
+     }
+   return -1;
+  }
+
+// Reads key's string value from the object opening at object_start ('{') itself, skipping nested
+// objects such as reply_to_message and quote, and anything inside strings.
+bool JsonObjectMemberString(const string json,const int object_start,const string key,string &value)
+  {
+   value=""; int depth=0; int i=object_start;
+   while(i<StringLen(json))
+     {
+      ushort c=StringGetCharacter(json,i);
+      if(c=='"')
+        {
+         int end=JsonSkipString(json,i); if(end<0) return false;
+         if(depth==1 && StringSubstr(json,i,end-i)==key)
+           {
+            int j=end; while(j<StringLen(json) && StringGetCharacter(json,j)==' ') j++;
+            int pos=-1;
+            if(j<StringLen(json) && StringGetCharacter(json,j)==':') return JsonStringAfter(json,key,i,pos,value);
+           }
+         i=end; continue;
+        }
+      if(c=='{' || c=='[') depth++;
+      else if(c=='}' || c==']') { depth--; if(depth<=0) return false; }
+      i++;
+     }
+   return false;
+  }
+
 enum TelegramUpdateKind
   {
    TG_UPDATE_NONE,
@@ -137,8 +176,9 @@ bool ParseTelegramUpdate(const string json,const long allowed_chat,TelegramUpdat
      }
    if(message_pos<0) return true;
    string text="";
+   int message_object=StringFind(record,"{",message_pos); // A reply also carries the quoted message's text.
    if(TelegramChatAfter(record,message_pos,chat_id,chat_type) && chat_type=="private" && chat_id==allowed_chat &&
-      JsonStringAfter(record,"\"text\"",message_pos,pos,text) && text!="")
+      message_object>=0 && JsonObjectMemberString(record,message_object,"\"text\"",text) && text!="")
      {
       update.kind=TG_UPDATE_TEXT; update.text=text;
       JsonIntegerAfter(record,"\"message_id\"",message_pos,pos,update.message_id);

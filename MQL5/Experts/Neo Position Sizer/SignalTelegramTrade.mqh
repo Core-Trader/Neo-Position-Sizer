@@ -79,4 +79,50 @@ string BuildTelegramTradeSummary(const string symbol,const bool buy,const string
    return text;
   }
 
+// What a Trade button was offered for. A tap only trades if the panel still matches it.
+struct TelegramOfferSnapshot
+  {
+   string            symbol;
+   bool              buy;
+   int               entry_type;
+   double            entry;
+   double            stop_loss;
+   int               tp_count;
+   double            lots;
+  };
+
+bool TelegramPricesEqual(const double a,const double b)
+  {
+   return MathAbs(a-b)<=1e-9*MathMax(1.0,MathMax(MathAbs(a),MathAbs(b)));
+  }
+
+bool TelegramSnapshotsMatch(const TelegramOfferSnapshot &shown,const TelegramOfferSnapshot &now)
+  {
+   return shown.symbol==now.symbol && shown.buy==now.buy && shown.entry_type==now.entry_type &&
+          shown.tp_count==now.tp_count && TelegramPricesEqual(shown.entry,now.entry) &&
+          TelegramPricesEqual(shown.stop_loss,now.stop_loss) && TelegramPricesEqual(shown.lots,now.lots);
+  }
+
+// Compares this symbol's tickets and volumes before and after a trade. New tickets and added volume
+// on an existing ticket (a netting account adds to its one position) both count as placed.
+string TelegramTradeResultText(const ulong &before_t[],const double &before_v[],const ulong &after_t[],
+                               const double &after_v[],const string symbol,const int lot_digits)
+  {
+   string list=""; int placed=0; double volume=0;
+   for(int i=0;i<ArraySize(after_t);i++)
+     {
+      int old=-1;
+      for(int j=0;j<ArraySize(before_t);j++) if(before_t[j]==after_t[i]) { old=j; break; }
+      double added=(old<0 ? after_v[i] : after_v[i]-before_v[old]);
+      if(added<=0 || TelegramPricesEqual(added,0)) continue;
+      placed++; volume+=added;
+      list+=(list=="" ? "" : ", ")+"#"+IntegerToString((long)after_t[i]);
+      if(old>=0) list+=" (+"+DoubleToString(added,lot_digits)+" lots)";
+     }
+   if(placed==0)
+      return "No order was placed. See the MT5 Experts log for the reason (trading limits, market closed, broker rejection).";
+   return StringFormat("Placed %d order(s)/position(s) on %s, %s lots total: %s",placed,symbol,
+                       DoubleToString(volume,lot_digits),list);
+  }
+
 #endif

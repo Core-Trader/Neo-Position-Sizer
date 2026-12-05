@@ -82,6 +82,8 @@ With Telegram trading on:
 - **Trade** places the trade with the panel's current values. If **Ask for confirmation** is ticked on the panel's Trading tab, Neo first sends a final summary with **Confirm** and **Back** buttons.
 - Neo then replies with the orders or positions it placed, or says that nothing was placed. In that case, the MT5 Experts log has the reason (trading limits, market closed, broker rejection).
 - **Cancel** removes the buttons and leaves the panel unchanged.
+- If the panel's symbol, direction, order type, entry, stop loss, number of TPs or position size changed after the message was sent, **Trade** places nothing. Neo says so and sends a fresh summary with new buttons. For instant orders, the entry and position size follow the live price, as with the panel's own **Trade** button.
+- On a netting account, a trade that adds to your existing position is reported as placed, with the added lots.
 - Only the newest message's buttons work. Buttons on older messages, or from before Neo restarted, answer "This signal is no longer active".
 - Typed replies never place trades; only the buttons do.
 - The panel's trading limits (maximum risk, position size, number of trades, margin, and so on) apply to Telegram trades too.
