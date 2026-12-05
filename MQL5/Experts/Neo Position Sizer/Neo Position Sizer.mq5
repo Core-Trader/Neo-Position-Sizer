@@ -225,7 +225,7 @@ bool DetectedColorMode;
 HotkeyDef Hotkeys[HK_COUNT];
 bool PositionSizerTelegramActive=false;
 long PositionSizerTelegramOffset=0;
-datetime NextPositionSizerTelegramPoll=0;
+ulong NextPositionSizerTelegramPoll=0; // GetTickCount64() milliseconds: keeps running when the market is closed, unlike TimeCurrent().
 string PositionSizerTelegramToken="";
 
 void SetPositionSizerSignalStatus(const string message,const bool error=false)
@@ -673,7 +673,7 @@ int OnInit()
         {
             PositionSizerTelegramActive=true;
             PositionSizerTelegramOffset=LoadPositionSizerTelegramOffset();
-            NextPositionSizerTelegramPoll=TimeCurrent()+2;
+            NextPositionSizerTelegramPoll=GetTickCount64()+2000;
             SetPositionSizerSignalStatus("Telegram signals are on. Send a signal to your bot.");
         }
         if (!PositionSizerTelegramActive)
@@ -1283,13 +1283,21 @@ void OnTimer()
      * Release resource 50ms to prevent freeze
      * when change symbols or close Position Sizer
      * */
-    if (GetTickCount64() - LastRecalculationTime < 50) return; 
+    // Neo Position Sizer by CoreTrader: poll Telegram before the recalculation throttles below,
+    // which return early on every busy-market timer event.
+    PollPositionSizerTelegramIfDue();
+    if (GetTickCount64() - LastRecalculationTime < 50) return;
     ExtDialog.CheckAndRestoreLines(); // Check if any lines should be restored.
     if (GetTickCount64() - LastRecalculationTime < 1000) return; // Do not recalculate on timer if less than 1 second passed.
     ExtDialog.RefreshValues();
-    if (PositionSizerTelegramActive && TimeCurrent() >= NextPositionSizerTelegramPoll)
+    ChartRedraw();
+}
+
+void PollPositionSizerTelegramIfDue()
+{
+    if (PositionSizerTelegramActive && GetTickCount64() >= NextPositionSizerTelegramPoll)
     {
-        NextPositionSizerTelegramPoll=TimeCurrent()+TelegramPollSeconds;
+        NextPositionSizerTelegramPoll=GetTickCount64()+(ulong)TelegramPollSeconds*1000;
         string signal_text="",telegram_error=""; long next_offset=PositionSizerTelegramOffset;
         if (PollPositionSizerTelegram(PositionSizerTelegramToken,TelegramAllowedChatId,PositionSizerTelegramOffset,
                                       signal_text,next_offset,telegram_error))
@@ -1302,9 +1310,12 @@ void OnTimer()
                 if (!SavePositionSizerTelegramOffset(next_offset,save_error)) Print("Could not persist Telegram position-sizer offset; restart may replay the last signal.");
             }
         }
-        else Print("Telegram intake error: ",telegram_error);
+        else
+        {
+            Print("Telegram intake error: ",telegram_error);
+            SetPositionSizerSignalStatus("Telegram: "+telegram_error,true);
+        }
     }
-    ChartRedraw();
 }
 
 // true = dark mode

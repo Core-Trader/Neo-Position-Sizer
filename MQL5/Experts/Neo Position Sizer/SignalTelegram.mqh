@@ -86,7 +86,15 @@ bool PollPositionSizerTelegram(const string token,const long allowed_chat,const 
    string url="https://api.telegram.org/bot"+token+"/getUpdates?offset="+IntegerToString(current_offset)+"&limit=5&timeout=0";
    ResetLastError();
    int status=WebRequest("GET",url,"","",4000,empty_request,0,response,headers);
-   if(status!=200) { error="Telegram request failed. Check WebRequest permission, network, and bot setup."; return false; }
+   if(status!=200)
+     {
+      int code=GetLastError();
+      if(status==-1 && code==4014) error="add https://api.telegram.org under Tools > Options > Expert Advisors > Allow WebRequest.";
+      else if(status==401 || status==404) error="the bot token was rejected; check telegram_token.txt.";
+      else if(status==409) error="another program or a webhook is reading this bot; remove it or use a separate bot.";
+      else error=StringFormat("request failed (HTTP %d, error %d); check the network and bot setup.",status,code);
+      return false;
+     }
    string json=CharArrayToString(response,0,-1,CP_UTF8);
    int update_pos=0; long update_id=0; int update_count=0; string first_text=""; long first_id=0;
    while(JsonIntegerAfter(json,"\"update_id\"",update_pos,update_pos,update_id))
