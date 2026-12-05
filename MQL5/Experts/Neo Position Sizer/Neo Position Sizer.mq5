@@ -1498,8 +1498,11 @@ void TelegramHandleCallback(const TelegramUpdate &update)
     }
     else // back, cancel
     {
+        bool was_switch=(TelegramPendingSwitchText!="");
         TelegramClearActiveButtons(); TelegramPendingSwitchText=""; TelegramPendingSwitchSymbol="";
-        TelegramReply("Cancelled. The panel was not changed.");
+        // A trade offer's signal is already on the panel; only a declined chart switch left it untouched.
+        TelegramReply(was_switch ? "Cancelled. The chart and panel were not changed."
+                                 : "Cancelled. Nothing was traded; the signal's values stay on the panel.");
     }
 }
 
