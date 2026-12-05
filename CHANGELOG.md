@@ -2,7 +2,7 @@
 
 Neo Position Sizer releases by CoreTrader. For changes in the upstream Position Sizer, see [EarnForex/PositionSizer](https://github.com/EarnForex/PositionSizer).
 
-## Neo 3.18 (based on Position Sizer 3.17)
+## Neo 1.0 (based on Position Sizer 3.17)
 
 ### Added
 - **Paste from clipboard** on the panel's Main tab: reads a full signal (any length, multi-line) from the Windows clipboard, reviews it, and loads Entry, Stop Loss and Take Profits by moving the chart lines. Needs **Allow DLL imports** for the EA.

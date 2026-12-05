@@ -8,7 +8,8 @@
 #property copyright "EarnForex.com"
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
-#define VERSION "3.18"
+#define VERSION "1.00" // MT5 needs a numeric version; Neo 1.0.
+#define NEO_VERSION_NAME "1.0" // Neo's own version, shown in the panel caption.
 #define UPSTREAM_POSITION_SIZER_VERSION "3.17" // EarnForex Position Sizer release this CoreTrader fork is based on.
 #property version VERSION
 
@@ -22,7 +23,7 @@
 //#include "Translations\Spanish.mqh"
 //#include "Translations\Ukrainian.mqh"
 
-#property description "Neo Position Sizer by CoreTrader, based on EarnForex Position Sizer 3.17.\r\n"
+#property description "Neo Position Sizer 1.0 by CoreTrader, based on EarnForex Position Sizer 3.17.\r\n"
 #property description DESCRIPTION_LINE_1
 #property description DESCRIPTION_LINE_2
 #property description DESCRIPTION_LINE_3
@@ -506,7 +507,7 @@ int OnInit()
 
     Dont_Move_the_Panel_to_Default_Corner_X_Y = true;
     
-    PanelCaptionBase = "Neo Position Sizer (ver. " + VERSION + ")";
+    PanelCaptionBase = "Neo Position Sizer (ver. " + NEO_VERSION_NAME + ")";
 
     // Symbol changed.
     if ((DeinitializationReason == REASON_CHARTCHANGE) && (OldSymbol != _Symbol))
@@ -654,7 +655,7 @@ int OnInit()
 
     if (DeinitializationReason != REASON_CHARTCHANGE)
     {
-        if (!ExtDialog.Create(0, "Neo Position Sizer (ver. " + VERSION + ")", 0, DefaultPanelPositionX, DefaultPanelPositionY)) return INIT_FAILED;
+        if (!ExtDialog.Create(0, "Neo Position Sizer (ver. " + NEO_VERSION_NAME + ")", 0, DefaultPanelPositionX, DefaultPanelPositionY)) return INIT_FAILED;
         ExtDialog.Run();
 
         // No ini file - move the panel according to the inputs.
