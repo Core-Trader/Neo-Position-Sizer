@@ -1,0 +1,20 @@
+Neo Position Sizer
+Copyright CoreTrader
+
+This product is a modified version of Position Sizer by EarnForex.com
+(https://github.com/EarnForex/PositionSizer), version 3.17, which is
+licensed under the Apache License, Version 2.0. See LICENSE.md.
+
+Modifications by CoreTrader:
+- MQL5/Experts/Neo Position Sizer/: a copy of the upstream MQL5 Position
+  Sizer source, changed to add signal intake from the clipboard and
+  Telegram, Telegram sizing replies and optional trading from Telegram.
+  New files: SignalInput.mqh, SignalClipboard.mqh, SignalDashboard.mqh,
+  SignalReview.mqh, SignalTelegram.mqh and SignalTelegramTrade.mqh.
+  Changed files carry a notice naming CoreTrader and the upstream version.
+- MQL5/Scripts/PositionSizerSignalTests.mq5 and
+  MQL5/Scripts/PositionSizerDashboardSignalTests.mq5: new test scripts.
+- README.md, CHANGELOG.md, NOTICE and docs/: Neo documentation.
+
+The files in MQL5/Experts/Position Sizer/ and MQL4/ are the upstream
+Position Sizer source and are not modified by CoreTrader.

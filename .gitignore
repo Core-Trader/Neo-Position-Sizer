@@ -1,2 +1,6 @@
 # Neo Position Sizer: never commit a Telegram bot token.
 telegram_token.txt
+
+# Local working notes, not part of the published project.
+docs/superpowers/
+.superpowers/
