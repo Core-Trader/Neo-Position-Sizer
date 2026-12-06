@@ -9,8 +9,9 @@ Modifications by CoreTrader:
 - MQL5/Experts/Neo Position Sizer/: a copy of the upstream MQL5 Position
   Sizer source, changed to add signal intake from the clipboard and
   Telegram, Telegram sizing replies and optional trading from Telegram.
-  New files: SignalInput.mqh, SignalClipboard.mqh, SignalDashboard.mqh,
-  SignalReview.mqh, SignalTelegram.mqh and SignalTelegramTrade.mqh.
+  New files: NeoSignalBridge.mqh, SignalInput.mqh, SignalClipboard.mqh,
+  SignalDashboard.mqh, SignalReview.mqh, SignalTelegram.mqh and
+  SignalTelegramTrade.mqh.
   Changed files carry a notice naming CoreTrader and the upstream version.
 - MQL5/Scripts/PositionSizerSignalTests.mq5 and
   MQL5/Scripts/PositionSizerDashboardSignalTests.mq5: new test scripts.

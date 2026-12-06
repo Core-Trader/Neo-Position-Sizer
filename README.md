@@ -34,7 +34,7 @@ Neo targets MetaTrader 5. The MT4 sources in `MQL4/` are the unchanged upstream 
 
 | Path | Contents |
 |---|---|
-| `MQL5/Experts/Neo Position Sizer/` | Neo Position Sizer: the upstream 3.17 source with CoreTrader's changes and the new `Signal*.mqh` files. |
+| `MQL5/Experts/Neo Position Sizer/` | Neo Position Sizer: the upstream 3.17 source with small CoreTrader hooks, plus Neo's own `NeoSignalBridge.mqh` and `Signal*.mqh` files. |
 | `MQL5/Experts/Position Sizer/`, `MQL4/` | The upstream Position Sizer source, kept unchanged for reference and for merging upstream updates. |
 | `MQL5/Scripts/PositionSizer*Tests.mq5` | Test scripts for the signal and Telegram features. Run them on a chart; the Experts log shows `passed` and `failed` counts. |
 | `docs/user-manual.md` | The Neo user manual. |
@@ -42,15 +42,47 @@ Neo targets MetaTrader 5. The MT4 sources in `MQL4/` are the unchanged upstream 
 
 ## Keeping up with upstream
 
-Neo keeps the upstream source in its own folders so upstream releases can be merged cleanly:
+Neo keeps the upstream source in its own folders, and keeps its own code in separate files, so upstream releases can be merged cleanly.
 
-```text
-git remote add upstream https://github.com/EarnForex/PositionSizer.git
-git fetch upstream
-git merge upstream/master
-```
+**Where Neo's code lives**
 
-Then carry the relevant upstream changes into `MQL5/Experts/Neo Position Sizer/`, rebuild, and run the test scripts. Make Neo-only changes in the Neo folder, never in the upstream folders.
+- **Neo-only files**, carried over unchanged: `NeoSignalBridge.mqh` (connects the features to the panel: signal loading, Telegram replies, Telegram trading) and the six `Signal*.mqh` files.
+- **Small hooks in upstream files**, re-applied by hand after an upgrade. Each is marked with "Neo Position Sizer" or "CoreTrader" in a comment:
+  - `Neo Position Sizer.mq5` (upstream `Position Sizer.mq5`, renamed):
+    - the credit header, version lines and description;
+    - the `ApplyPositionSizerSignalText` declaration and the `Signal*.mqh` includes around the upstream includes;
+    - `ShowAdditionalSLLabel` and `ShowAdditionalTPLabel` set to `true`;
+    - the **Neo Position Sizer: Telegram signals** input group at the end of the inputs;
+    - `#include "NeoSignalBridge.mqh"` after the global variables;
+    - the panel caption, in two places;
+    - `NeoTelegramInit()` after the timer is set in `OnInit()`;
+    - `NeoReapplyChartSwitchSignal()` at the end of `OnInit()`;
+    - `NeoTelegramDeinit()` after `EventKillTimer()` in `OnDeinit()`;
+    - `PollPositionSizerTelegramIfDue()` at the start of `OnTimer()`.
+  - `Position Sizer.mqh`: the credit header, the **Paste from clipboard** button and its layout, the signal status line, and the `SetRiskPercentFromTelegram` / `SetPositionSizeFromTelegram` setters.
+  - `Defines.mqh`: the credit header, and image paths pointing at the Neo folder.
+
+**Upgrade checklist**
+
+1. Fetch and merge the new upstream release:
+
+   ```text
+   git remote add upstream https://github.com/EarnForex/PositionSizer.git
+   git fetch upstream
+   git merge upstream/master
+   ```
+
+   This updates `MQL5/Experts/Position Sizer/` and `MQL4/`.
+2. Compare the old and new upstream `MQL5/Experts/Position Sizer/` folders to see what changed.
+3. Copy upstream files that Neo does not change straight into `MQL5/Experts/Neo Position Sizer/` (everything except `Position Sizer.mq5`, `Position Sizer.mqh` and `Defines.mqh`).
+4. For those three files, start from the new upstream version and re-apply the hooks listed above. Upstream `Position Sizer.mq5` becomes `Neo Position Sizer.mq5`.
+5. If upstream renamed or reworked anything Neo uses, update `NeoSignalBridge.mqh`. It uses the chart lines (`EntryLine`, `StopLossLine`, `TakeProfitLine`), the `sets` fields for levels and risk, `DoTrade()` and `sets.AskForConfirmation`, `OutputRiskMoney`, `OutputPositionSize` and `ArrayPositionSize`.
+6. Update the upstream version in the credit lines, `UPSTREAM_POSITION_SIZER_VERSION`, NOTICE and this README, and add a CHANGELOG entry.
+7. Compile `Neo Position Sizer.mq5` and both test scripts with 0 errors and 0 warnings.
+8. Run `PositionSizerSignalTests` and `PositionSizerDashboardSignalTests` on a chart, and check that the Experts log shows `failed=0`.
+9. On a demo account, paste a signal, then send one through Telegram, and try `risk 0.5`, **Trade** and **Cancel**.
+
+Make Neo-only changes in Neo's own files, never in the upstream folders.
 
 ## Credits and license
 
