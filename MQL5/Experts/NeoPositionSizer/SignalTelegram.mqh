@@ -254,6 +254,23 @@ bool ParseTelegramUpdate(const string json,const long allowed_chat,TelegramUpdat
    return true;
   }
 
+// A poll error is reported only when it differs from the last one reported, so a lasting
+// problem gives one alert instead of a log line every few seconds.
+bool TelegramErrorIsNew(const string error,string &last_error)
+  {
+   if(error==last_error) return false;
+   last_error=error;
+   return true;
+  }
+
+// True once after an error, when a poll succeeds again.
+bool TelegramConnectionRestored(string &last_error)
+  {
+   if(last_error=="") return false;
+   last_error="";
+   return true;
+  }
+
 string TelegramRequestError(const int status)
   {
    int code=GetLastError();

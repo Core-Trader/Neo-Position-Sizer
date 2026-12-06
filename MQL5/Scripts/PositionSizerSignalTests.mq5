@@ -131,6 +131,13 @@ void OnStart()
    Check(WriteSignalDraft(NeoFilesFolder+"\\test_draft.txt","Telegram",example) &&
          ReadSignalDraft(NeoFilesFolder+"\\test_draft.txt",draft_source)==example && draft_source=="Telegram","draft round trip");
    FileDelete(NeoFilesFolder+"\\test_draft.txt");
+   // A repeating Telegram error is reported once, and recovery once.
+   string last_error="";
+   Check(TelegramErrorIsNew("allow WebRequest",last_error) && last_error=="allow WebRequest","first error is reported");
+   Check(!TelegramErrorIsNew("allow WebRequest",last_error),"the same error is not reported again");
+   Check(TelegramErrorIsNew("token rejected",last_error),"a different error is reported");
+   Check(TelegramConnectionRestored(last_error) && last_error=="","recovery is reported once and clears the error");
+   Check(!TelegramConnectionRestored(last_error),"no recovery message without an earlier error");
    // Neo's own files live in MQL5\Files\NeoPositionSizer.
    Check(NeoFilesFolder=="NeoPositionSizer","Neo files folder name");
    Check(TelegramTokenPath=="NeoPositionSizer\\telegram_token.txt" && TelegramOffsetPath=="NeoPositionSizer\\telegram_offset.txt",

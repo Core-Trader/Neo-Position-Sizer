@@ -11,6 +11,7 @@
 string TelegramLockName="NeoPositionSizer.TelegramChart"; // Terminal global variable: the chart reading the bot.
 int TelegramIgnoredCount=0;      // Stale messages skipped since the last report.
 long TelegramIgnoredOldest=0;    // Send time (UTC) of the oldest one.
+string TelegramLastError="";     // Last poll error reported, so a lasting one is reported once.
 bool PositionSizerTelegramActive=false;
 long PositionSizerTelegramOffset=0;
 ulong NextPositionSizerTelegramPoll=0; // GetTickCount64() milliseconds: keeps running when the market is closed, unlike TimeCurrent().
@@ -268,7 +269,7 @@ void NeoTelegramInit()
             PositionSizerTelegramActive=true;
             PositionSizerTelegramOffset=LoadPositionSizerTelegramOffset();
             NextPositionSizerTelegramPoll=GetTickCount64()+2000;
-            TelegramIgnoredCount=0; TelegramIgnoredOldest=0;
+            TelegramIgnoredCount=0; TelegramIgnoredOldest=0; TelegramLastError="";
             SetPositionSizerSignalStatus("Telegram signals are on. Send a signal to your bot.");
         }
         if (!PositionSizerTelegramActive)
@@ -425,6 +426,11 @@ void PollPositionSizerTelegramIfDue()
         if (PollPositionSizerTelegram(PositionSizerTelegramToken,TelegramAllowedChatId,PositionSizerTelegramOffset,
                                       update,next_offset,telegram_error))
         {
+            if (TelegramConnectionRestored(TelegramLastError))
+            {
+                Print("Telegram connection restored.");
+                SetPositionSizerSignalStatus("Telegram signals are on. Send a signal to your bot.");
+            }
             if (update.kind==TG_UPDATE_TEXT && TelegramMessageIsStale(update.date,(long)TimeGMT(),TelegramMaxMessageAgeSeconds))
             {
                 // Sent while Neo was not reading Telegram: never act on it. Poll again at the next
@@ -445,10 +451,11 @@ void PollPositionSizerTelegramIfDue()
                 if (!SavePositionSizerTelegramOffset(next_offset,save_error)) Print("Could not persist Telegram position-sizer offset; restart may replay the last signal.");
             }
         }
-        else
+        else if (TelegramErrorIsNew(telegram_error,TelegramLastError))
         {
             Print("Telegram intake error: ",telegram_error);
             SetPositionSizerSignalStatus("Telegram: "+telegram_error,true);
+            Alert("Neo Position Sizer: Telegram cannot be read: "+telegram_error);
         }
     }
 }
