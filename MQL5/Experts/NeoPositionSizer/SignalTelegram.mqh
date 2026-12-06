@@ -95,28 +95,39 @@ int JsonSkipString(const string json,const int position)
 
 // Reads key's string value from the object opening at object_start ('{') itself, skipping nested
 // objects such as reply_to_message and quote, and anything inside strings.
-bool JsonObjectMemberString(const string json,const int object_start,const string key,string &value)
+int JsonObjectMemberPosition(const string json,const int object_start,const string key)
   {
-   value=""; int depth=0; int i=object_start;
+   int depth=0; int i=object_start;
    while(i<StringLen(json))
      {
       ushort c=StringGetCharacter(json,i);
       if(c=='"')
         {
-         int end=JsonSkipString(json,i); if(end<0) return false;
+         int end=JsonSkipString(json,i); if(end<0) return -1;
          if(depth==1 && StringSubstr(json,i,end-i)==key)
            {
             int j=end; while(j<StringLen(json) && StringGetCharacter(json,j)==' ') j++;
-            int pos=-1;
-            if(j<StringLen(json) && StringGetCharacter(json,j)==':') return JsonStringAfter(json,key,i,pos,value);
+            if(j<StringLen(json) && StringGetCharacter(json,j)==':') return i;
            }
          i=end; continue;
         }
       if(c=='{' || c=='[') depth++;
-      else if(c=='}' || c==']') { depth--; if(depth<=0) return false; }
+      else if(c=='}' || c==']') { depth--; if(depth<=0) return -1; }
       i++;
      }
-   return false;
+   return -1;
+  }
+
+bool JsonObjectMemberString(const string json,const int object_start,const string key,string &value)
+  {
+   value=""; int pos=JsonObjectMemberPosition(json,object_start,key);
+   return pos>=0 && JsonStringAfter(json,key,pos,pos,value);
+  }
+
+bool JsonObjectMemberInteger(const string json,const int object_start,const string key,long &value)
+  {
+   value=0; int pos=JsonObjectMemberPosition(json,object_start,key);
+   return pos>=0 && JsonIntegerAfter(json,key,pos,pos,value);
   }
 
 enum TelegramUpdateKind
@@ -134,7 +145,49 @@ struct TelegramUpdate
    string            callback_id;
    string            callback_data;
    long              message_id;
+   long              date;       // Send time of a typed message (Unix time, UTC); 0 if unknown.
   };
+
+// A typed message older than max_age seconds is stale. max_age 0 turns the check off.
+bool TelegramMessageIsStale(const long message_date,const long now_utc,const int max_age)
+  {
+   return max_age>0 && message_date>0 && now_utc-message_date>max_age;
+  }
+
+string TelegramIgnoredMessagesText(const int count,const string oldest_time)
+  {
+   return StringFormat("Ignored %d old message(s), the oldest sent at %s, because they arrived while Neo was not reading Telegram. "
+                       "Send a signal or command again if it is still valid.",count,oldest_time);
+  }
+
+// Only one chart may read the bot: two readers take each other's messages. The lock is a terminal
+// global variable holding a token derived from the owner's chart ID (chart IDs are too large to
+// store exactly in a double).
+double TelegramChartToken(const long chart_id)
+  {
+   return (double)(chart_id%1000000007)+1;
+  }
+
+bool TelegramTokenChartOpen(const double token)
+  {
+   for(long chart=ChartFirst(); chart>=0; chart=ChartNext(chart))
+      if(TelegramChartToken(chart)==token) return true;
+   return false;
+  }
+
+bool ClaimTelegramLock(const string name,const double token)
+  {
+   if(!GlobalVariableCheck(name)) { GlobalVariableTemp(name); GlobalVariableSet(name,0); }
+   double owner=GlobalVariableGet(name);
+   if(owner==token) return true;
+   if(owner!=0 && TelegramTokenChartOpen(owner)) return false;
+   return GlobalVariableSetOnCondition(name,token,owner);
+  }
+
+void ReleaseTelegramLock(const string name,const double token)
+  {
+   if(GlobalVariableCheck(name) && GlobalVariableGet(name)==token) GlobalVariableDel(name);
+  }
 
 // Reads the chat id and type of the "chat" object that follows position from.
 bool TelegramChatAfter(const string record,const int from,long &chat_id,string &chat_type)
@@ -150,7 +203,7 @@ bool TelegramChatAfter(const string record,const int from,long &chat_id,string &
 bool ParseTelegramUpdate(const string json,const long allowed_chat,TelegramUpdate &update,long &next_offset)
   {
    update.kind=TG_UPDATE_NONE; update.update_id=0; update.text=""; update.callback_id="";
-   update.callback_data=""; update.message_id=0;
+   update.callback_data=""; update.message_id=0; update.date=0;
    int start=-1; long update_id=0;
    if(!JsonIntegerAfter(json,"\"update_id\"",0,start,update_id)) return false;
    update.update_id=update_id; next_offset=update_id+1;
@@ -181,6 +234,7 @@ bool ParseTelegramUpdate(const string json,const long allowed_chat,TelegramUpdat
       message_object>=0 && JsonObjectMemberString(record,message_object,"\"text\"",text) && text!="")
      {
       update.kind=TG_UPDATE_TEXT; update.text=text;
+      JsonObjectMemberInteger(record,message_object,"\"date\"",update.date);
       JsonIntegerAfter(record,"\"message_id\"",message_pos,pos,update.message_id);
      }
    return true;
@@ -222,11 +276,13 @@ bool TelegramPost(const string token,const string method,const string body_json,
    return true;
   }
 
-// One row of two inline buttons.
+// One row of inline buttons: two, or one when label2 is empty.
 string TelegramKeyboard(const string label1,const string data1,const string label2,const string data2)
   {
-   return "[[{\"text\":\""+TelegramJsonEscape(label1)+"\",\"callback_data\":\""+TelegramJsonEscape(data1)+"\"},"+
-          "{\"text\":\""+TelegramJsonEscape(label2)+"\",\"callback_data\":\""+TelegramJsonEscape(data2)+"\"}]]";
+   string row="{\"text\":\""+TelegramJsonEscape(label1)+"\",\"callback_data\":\""+TelegramJsonEscape(data1)+"\"}";
+   if(label2!="")
+      row+=",{\"text\":\""+TelegramJsonEscape(label2)+"\",\"callback_data\":\""+TelegramJsonEscape(data2)+"\"}";
+   return "[["+row+"]]";
   }
 
 // Returns the new message_id, or 0 on failure. keyboard_json is "" or an inline_keyboard array.

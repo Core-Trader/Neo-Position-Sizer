@@ -130,6 +130,40 @@ void OnStart()
    string draft_source="";
    Check(WriteSignalDraft("PositionSizer\\test_draft.txt","Telegram",example) &&
          ReadSignalDraft("PositionSizer\\test_draft.txt",draft_source)==example && draft_source=="Telegram","draft round trip");
+   // Safeguard: messages older than the age limit are ignored.
+   string dated="{\"ok\":true,\"result\":[{\"update_id\":40,\"message\":{\"message_id\":50,\"from\":{\"id\":77},\"chat\":{\"id\":77,\"type\":\"private\"},"
+                "\"reply_to_message\":{\"message_id\":49,\"date\":500,\"text\":\"old\"},\"date\":1000,\"text\":\"status\"}}]}";
+   Check(ParseTelegramUpdate(dated,77,u,next) && u.date==1000,"message date read from the message itself, not the quoted one");
+   Check(!TelegramMessageIsStale(1000,1100,120),"100 s old message is fresh");
+   Check(TelegramMessageIsStale(1000,1121,120),"121 s old message is stale");
+   Check(!TelegramMessageIsStale(1000,999999,0),"age limit 0 turns the check off");
+   Check(!TelegramMessageIsStale(0,1121,120),"a message without a date is not treated as stale");
+   string ignored=TelegramIgnoredMessagesText(3,"08:12");
+   Check(StringFind(ignored,"Ignored 3")==0 && StringFind(ignored,"08:12")>0,"ignored summary names count and oldest time");
+   // Safeguard: only one chart reads the bot.
+   string lock="NeoTest.TelegramLock"; GlobalVariableDel(lock);
+   double mine=TelegramChartToken(ChartID()), other_chart=12345;
+   Check(ClaimTelegramLock(lock,mine),"first chart claims Telegram");
+   Check(ClaimTelegramLock(lock,mine),"the owner can claim again after a reload");
+   Check(!ClaimTelegramLock(lock,other_chart),"second chart is refused while the first chart is open");
+   ReleaseTelegramLock(lock,other_chart); Check(GlobalVariableCheck(lock),"another chart cannot release the lock");
+   ReleaseTelegramLock(lock,mine); Check(!GlobalVariableCheck(lock),"the owner releases the lock");
+   GlobalVariableSet(lock,777); Check(ClaimTelegramLock(lock,mine),"a lock left by a closed chart is taken over");
+   GlobalVariableDel(lock);
+   // Safeguard: chat text that is not a signal gets a short reply.
+   Check(!LooksLikeSignalAttempt("hi") && !LooksLikeSignalAttempt("thanks, talk later"),"chat text is not a signal attempt");
+   Check(LooksLikeSignalAttempt("BUY USDJPY 159.153 | SL: 157.916 | TP: 159.330") && LooksLikeSignalAttempt("sell eurusd @ 1.08"),
+         "malformed signals still count as signal attempts");
+   Check(StringFind(TelegramNotUnderstoodText(),"Not a signal or command")==0,"short reply for non-signal text");
+   // Summary buttons: Trade + Reset with Telegram trading on, Reset alone with it off.
+   string l1="",a1="",l2="",a2="";
+   TelegramSummaryButtons(true,l1,a1,l2,a2);
+   Check(l1=="Trade" && a1=="trade" && l2=="Reset" && a2=="reset","trading on offers Trade and Reset");
+   TelegramSummaryButtons(false,l1,a1,l2,a2);
+   Check(l1=="Reset" && a1=="reset" && l2=="" && a2=="","trading off offers Reset only");
+   Check(TelegramKeyboard("Reset","reset:7","","")=="[[{\"text\":\"Reset\",\"callback_data\":\"reset:7\"}]]",
+         "one-button keyboard json");
+   Check(TelegramResetDoneText()=="Panel reset to start-up values. Orders and positions were not touched.","reset reply text");
    // Root-cause probe: a chart edit box cannot hold the full sample signal.
    string probe="PS_SignalLengthProbe";
    ObjectCreate(ChartID(),probe,OBJ_EDIT,0,0,0);

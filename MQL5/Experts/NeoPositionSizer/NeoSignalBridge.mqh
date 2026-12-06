@@ -6,8 +6,11 @@
 // only includes this file and calls NeoTelegramInit(), NeoReapplyChartSwitchSignal(),
 // NeoTelegramDeinit() and PollPositionSizerTelegramIfDue(), so upstream updates stay easy to merge.
 // It relies on the main file's inputs (EnableTelegramSignals, TelegramAllowedChatId,
-// TelegramPollSeconds, AllowTelegramTrading) and globals (ExtDialog, SymbolForTrading).
+// TelegramPollSeconds, AllowTelegramTrading, TelegramMaxMessageAgeSeconds) and globals (ExtDialog, SymbolForTrading).
 
+string TelegramLockName="NeoPositionSizer.TelegramChart"; // Terminal global variable: the chart reading the bot.
+int TelegramIgnoredCount=0;      // Stale messages skipped since the last report.
+long TelegramIgnoredOldest=0;    // Send time (UTC) of the oldest one.
 bool PositionSizerTelegramActive=false;
 long PositionSizerTelegramOffset=0;
 ulong NextPositionSizerTelegramPoll=0; // GetTickCount64() milliseconds: keeps running when the market is closed, unlike TimeCurrent().
@@ -62,15 +65,15 @@ void TelegramClearActiveButtons()
     TelegramActiveMessageId=0; TelegramActiveKey=0; TelegramAwaitingConfirm=false; TelegramShownHasSnapshot=false;
 }
 
-// Sends text with two buttons and makes it the only message whose buttons work. A trade offer
+// Sends text with one or two buttons (label2 "" = one) and makes it the only message whose buttons work. A trade offer
 // remembers the panel values it showed, so a later tap cannot trade different ones.
 void TelegramOffer(const string text,const string label1,const string action1,const string label2,const string action2,
                    const bool trade_offer=false)
 {
     TelegramClearActiveButtons();
     long key=++TelegramNextKey;
-    long message_id=TelegramReply(text,TelegramKeyboard(label1,BuildTelegramCallbackData(action1,key),
-                                                         label2,BuildTelegramCallbackData(action2,key)));
+    long message_id=TelegramReply(text,TelegramKeyboard(label1,BuildTelegramCallbackData(action1,key),label2,
+                                                         (label2=="" ? "" : BuildTelegramCallbackData(action2,key))));
     if(message_id<=0) return;
     TelegramActiveMessageId=message_id; TelegramActiveKey=key;
     TelegramShownHasSnapshot=trade_offer;
@@ -140,12 +143,26 @@ string TelegramPanelSummary()
                                      TelegramTradingOn(),warning);
 }
 
-// Replies with the panel's current sizing; with Telegram trading on, it carries Trade/Cancel buttons.
+// Replies with the panel's current sizing, with Trade + Reset buttons (Telegram trading on) or Reset alone.
 void SendTelegramSummary()
 {
     if(!PositionSizerTelegramActive) return;
-    if(TelegramTradingOn()) TelegramOffer(TelegramPanelSummary(),"Trade","trade","Cancel","cancel",true);
-    else { TelegramClearActiveButtons(); TelegramReply(TelegramPanelSummary()); }
+    string label1="",action1="",label2="",action2="";
+    TelegramSummaryButtons(TelegramTradingOn(),label1,action1,label2,action2);
+    TelegramOffer(TelegramPanelSummary(),label1,action1,label2,action2,TelegramTradingOn());
+}
+
+// Puts Entry, SL, TPs and the stop-limit price back to start-up values, as upstream's hard reset on a
+// symbol change does. Inputs, risk, the token file and other panel settings are not touched.
+void NeoResetPanelLevels()
+{
+    sets.EntryLevel=0; sets.StopLossLevel=0; sets.StopLoss=0;
+    sets.TakeProfitLevel=0; sets.TakeProfit=0;
+    for(int i=0;i<ArraySize(sets.TP);i++) sets.TP[i]=0;
+    sets.StopPriceLevel=0; sets.StopLimit=0;
+    sets.ATRMultiplierSL=0; sets.ATRMultiplierTP=0; // As for a loaded signal: recomputed from the new lines.
+    Initialization(); // Fills the defaults and moves (or removes) the chart lines, which the panel re-reads.
+    ExtDialog.RefreshValues(); ExtDialog.MoveAndResize(); ChartRedraw();
 }
 
 // The panel re-reads Entry, SL and TP from the chart lines on every recalculation
@@ -242,15 +259,21 @@ void NeoTelegramInit()
             telegram_error="Set TelegramAllowedChatId to your private chat ID (a number).";
         else if (TelegramPollSeconds < 2 || TelegramPollSeconds > 10)
             telegram_error="Set TelegramPollSeconds to a value from 2 to 10.";
+        else if (TelegramMaxMessageAgeSeconds < 0)
+            telegram_error="Set TelegramMaxMessageAgeSeconds to 0 (off) or more.";
+        else if (!ClaimTelegramLock(TelegramLockName,TelegramChartToken(ChartID())))
+            telegram_error="Telegram is already active on another chart; this chart works as a normal position sizer.";
         else if (ReadPositionSizerTelegramToken(PositionSizerTelegramToken,telegram_error))
         {
             PositionSizerTelegramActive=true;
             PositionSizerTelegramOffset=LoadPositionSizerTelegramOffset();
             NextPositionSizerTelegramPoll=GetTickCount64()+2000;
+            TelegramIgnoredCount=0; TelegramIgnoredOldest=0;
             SetPositionSizerSignalStatus("Telegram signals are on. Send a signal to your bot.");
         }
         if (!PositionSizerTelegramActive)
         {
+            ReleaseTelegramLock(TelegramLockName,TelegramChartToken(ChartID())); // Only if this chart claimed it.
             PositionSizerTelegramToken="";
             SetPositionSizerSignalStatus("Telegram is off: "+telegram_error,true);
             Alert("Neo Position Sizer: Telegram signals are off. "+telegram_error);
@@ -271,6 +294,7 @@ void NeoTelegramDeinit()
 {
     PositionSizerTelegramToken="";
     TelegramForgetActiveButtons(); // Globals survive a chart or input change; old buttons must not act on the new chart.
+    ReleaseTelegramLock(TelegramLockName,TelegramChartToken(ChartID())); // Lets another chart take over Telegram.
 }
 
 void AddTicketVolume(ulong &tickets[],double &volumes[],const ulong ticket,const double volume)
@@ -351,6 +375,13 @@ void TelegramHandleCallback(const TelegramUpdate &update)
         TelegramClearActiveButtons(); TelegramPendingSwitchText=""; TelegramPendingSwitchSymbol="";
         if(text!="" && symbol!="") SwitchChartForSignal(text,"Telegram",symbol);
     }
+    else if(action=="reset")
+    {
+        TelegramClearActiveButtons(); TelegramPendingSwitchText=""; TelegramPendingSwitchSymbol="";
+        NeoResetPanelLevels();
+        SetPositionSizerSignalStatus("Panel reset from Telegram.");
+        TelegramReply(TelegramResetDoneText());
+    }
     else // back, cancel
     {
         bool was_switch=(TelegramPendingSwitchText!="");
@@ -370,7 +401,19 @@ void TelegramHandleUpdate(const TelegramUpdate &update)
     if(command==TG_CMD_RISK) { ExtDialog.SetRiskPercentFromTelegram(value); ExtDialog.RefreshValues(); SendTelegramSummary(); }
     else if(command==TG_CMD_LOTS) { ExtDialog.SetPositionSizeFromTelegram(value); ExtDialog.RefreshValues(); SendTelegramSummary(); }
     else if(command==TG_CMD_STATUS) { ExtDialog.RefreshValues(); SendTelegramSummary(); }
+    else if(!LooksLikeSignalAttempt(update.text)) TelegramReply(TelegramNotUnderstoodText()); // Chat sent by mistake.
     else ApplyPositionSizerSignalText(update.text,"Telegram");
+}
+
+// Reports, once, the stale messages skipped since the last report.
+void TelegramReportIgnoredMessages()
+{
+    if(TelegramIgnoredCount==0) return;
+    datetime oldest_local=(datetime)(TelegramIgnoredOldest+(long)(TimeLocal()-TimeGMT()));
+    string text=TelegramIgnoredMessagesText(TelegramIgnoredCount,TimeToString(oldest_local,TIME_DATE|TIME_MINUTES));
+    TelegramReply(text);
+    SetPositionSizerSignalStatus(text);
+    TelegramIgnoredCount=0; TelegramIgnoredOldest=0;
 }
 
 void PollPositionSizerTelegramIfDue()
@@ -382,7 +425,19 @@ void PollPositionSizerTelegramIfDue()
         if (PollPositionSizerTelegram(PositionSizerTelegramToken,TelegramAllowedChatId,PositionSizerTelegramOffset,
                                       update,next_offset,telegram_error))
         {
-            TelegramHandleUpdate(update);
+            if (update.kind==TG_UPDATE_TEXT && TelegramMessageIsStale(update.date,(long)TimeGMT(),TelegramMaxMessageAgeSeconds))
+            {
+                // Sent while Neo was not reading Telegram: never act on it. Poll again at the next
+                // timer event so a backlog clears quickly, and report once it is done.
+                TelegramIgnoredCount++;
+                if (TelegramIgnoredOldest==0 || update.date<TelegramIgnoredOldest) TelegramIgnoredOldest=update.date;
+                NextPositionSizerTelegramPoll=0;
+            }
+            else
+            {
+                TelegramReportIgnoredMessages();
+                TelegramHandleUpdate(update);
+            }
             if (next_offset>PositionSizerTelegramOffset)
             {
                 PositionSizerTelegramOffset=next_offset;

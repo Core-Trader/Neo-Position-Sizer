@@ -16,7 +16,7 @@ Everything in Position Sizer 3.17 works as before: position size from your risk,
 - **Symbol and order checks.** Neo matches the broker's symbol name (for example `USDJPY.pro`) only when the match is unique, offers to switch the chart when the signal is for another symbol, and suggests Instant, Limit or Stop from the live quote.
 - **Receive signals from Telegram (optional).** Send a signal to your own private bot and Neo loads it. Only your allowlisted private chat is accepted.
 - **Sizing replies in Telegram.** Neo replies with the order, SL, TPs, risk in % and money, and position size. Reply `risk 0.5`, `lots 0.2` or `status` to change or refresh it. Neo warns when the size is too small to place every TP.
-- **Trade from Telegram (optional, off by default).** With `AllowTelegramTrading` on, the reply carries **Trade** and **Cancel** buttons, with a **Confirm** step if the panel asks for confirmation. Trades go through the panel's own trade code and limits, and Neo reports the tickets placed. Only the newest message's buttons work, and a tap places nothing if the panel changed since the message was sent. The panel's **Trade** button keeps working either way.
+- **Trade from Telegram (optional, off by default).** With `AllowTelegramTrading` on, the reply carries **Trade** and **Reset** buttons (Reset puts the panel back to start-up values), with a **Confirm** step if the panel asks for confirmation. Trades go through the panel's own trade code and limits, and Neo reports the tickets placed. Only the newest message's buttons work, and a tap places nothing if the panel changed since the message was sent. The panel's **Trade** button keeps working either way.
 
 Loading a signal only fills the panel. A trade is placed only when you select **Trade** on the panel or tap **Trade** in Telegram.
 
@@ -82,7 +82,7 @@ Neo keeps the upstream source in its own folders, and keeps its own code in sepa
 6. Update the upstream version in the credit lines, `UPSTREAM_POSITION_SIZER_VERSION`, NOTICE and this README, and add a CHANGELOG entry.
 7. Compile `NeoPositionSizer.mq5` and both test scripts with 0 errors and 0 warnings.
 8. Run `PositionSizerSignalTests` and `PositionSizerDashboardSignalTests` on a chart, and check that the Experts log shows `failed=0`.
-9. On a demo account, paste a signal, then send one through Telegram, and try `risk 0.5`, **Trade** and **Cancel**.
+9. On a demo account, paste a signal, then send one through Telegram, and try `risk 0.5`, **Trade** and **Reset**.
 
 Make Neo-only changes in Neo's own files, never in the upstream folders.
 
