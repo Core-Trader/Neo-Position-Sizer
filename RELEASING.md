@@ -11,19 +11,19 @@ Rules for every Neo release on GitHub. The **Release asset names** check (`.gith
 | Release title | `Neo Position Sizer` + version. | `Neo Position Sizer 1.0` |
 | Downloads (release assets) | Letters, digits, `.`, `_` and `-` only: no spaces or other characters, which GitHub rewrites. The compiled EA is always `NeoPositionSizer.ex5`. | `NeoPositionSizer.ex5` |
 
-Source files and folders in the repository keep their MetaTrader names (such as `Neo Position Sizer.mq5`). The rule applies to release downloads.
+The same rule applies to Neo's own folders and files in the repository: no spaces (`MQL5/Experts/NeoPositionSizer/NeoPositionSizer.mq5`, `NeoSignalBridge.mqh`, `SignalInput.mqh`). Files copied from upstream Position Sizer keep upstream's names (such as `Position Sizer.mqh` and `Position Sizer Trading.mqh`), so upstream updates merge cleanly.
 
 ## Steps
 
-1. On `master`, set the version in `Neo Position Sizer.mq5`:
+1. On `master`, set the version in `NeoPositionSizer.mq5`:
    - `VERSION` as MT5's numeric version (`1.00`, `1.01`, …);
    - `NEO_VERSION_NAME` (`1.0`, `1.0.1`, …);
    - the version in `#property description`.
 2. Add the release to `CHANGELOG.md`, and update the version in `README.md`.
-3. Compile `Neo Position Sizer.mq5` and both test scripts with 0 errors and 0 warnings. Run both test scripts on a chart and check that the Experts log shows `failed=0`.
+3. Compile `NeoPositionSizer.mq5` and both test scripts with 0 errors and 0 warnings. Run both test scripts on a chart and check that the Experts log shows `failed=0`.
 4. Test on a demo account: paste a signal, send one through Telegram, and try `risk 0.5`, **Trade** and **Cancel**.
 5. Merge to `master` through a pull request.
-6. Copy the compiled `Neo Position Sizer.ex5` and rename the copy to `NeoPositionSizer.ex5`. Build it from exactly the `master` commit you are tagging.
+6. Take the compiled `NeoPositionSizer.ex5` from your terminal's `MQL5\Experts\NeoPositionSizer` folder. It already has the right name. Build it from exactly the `master` commit you are tagging.
 7. Create the release:
 
    ```text

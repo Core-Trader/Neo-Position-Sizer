@@ -29,6 +29,34 @@ TelegramCommand ParseTelegramCommand(const string text,double &value)
    value=0; return TG_CMD_NONE;
   }
 
+// True when text looks like an attempt at a signal, so it gets the specific format error;
+// anything else (chat sent by mistake) gets TelegramNotUnderstoodText().
+bool LooksLikeSignalAttempt(const string text)
+  {
+   string upper=NormalizePositionSizerSignalText(text); StringToUpper(upper);
+   if(StringFind(upper,"|")>=0 || StringFind(upper,"@")>=0 || StringFind(upper,"SL:")>=0 || StringFind(upper,"TP:")>=0) return true;
+   string words[]; if(StringSplit(upper,' ',words)<1) return false;
+   return words[0]=="BUY" || words[0]=="SELL" || words[0]=="LONG" || words[0]=="SHORT";
+  }
+
+// Buttons under a sizing summary: Trade + Reset with Telegram trading on, Reset alone with it off.
+void TelegramSummaryButtons(const bool trading_on,string &label1,string &action1,string &label2,string &action2)
+  {
+   if(trading_on) { label1="Trade"; action1="trade"; label2="Reset"; action2="reset"; }
+   else           { label1="Reset"; action1="reset"; label2="";      action2=""; }
+  }
+
+string TelegramResetDoneText()
+  {
+   return "Panel reset to start-up values. Orders and positions were not touched.";
+  }
+
+string TelegramNotUnderstoodText()
+  {
+   return "Not a signal or command. Send a signal such as BUY USDJPY @ 159.153 | SL: 157.916 | TP: 159.330, "
+          "or risk 0.5, lots 0.2 or status.";
+  }
+
 string TelegramJsonEscape(const string text)
   {
    string escaped=text;

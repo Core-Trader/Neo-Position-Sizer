@@ -16,14 +16,14 @@ Everything in Position Sizer 3.17 works as before: position size from your risk,
 - **Symbol and order checks.** Neo matches the broker's symbol name (for example `USDJPY.pro`) only when the match is unique, offers to switch the chart when the signal is for another symbol, and suggests Instant, Limit or Stop from the live quote.
 - **Receive signals from Telegram (optional).** Send a signal to your own private bot and Neo loads it. Only your allowlisted private chat is accepted.
 - **Sizing replies in Telegram.** Neo replies with the order, SL, TPs, risk in % and money, and position size. Reply `risk 0.5`, `lots 0.2` or `status` to change or refresh it. Neo warns when the size is too small to place every TP.
-- **Trade from Telegram (optional, off by default).** With `AllowTelegramTrading` on, the reply carries **Trade** and **Cancel** buttons, with a **Confirm** step if the panel asks for confirmation. Trades go through the panel's own trade code and limits, and Neo reports the tickets placed. Only the newest message's buttons work, and a tap places nothing if the panel changed since the message was sent. The panel's **Trade** button keeps working either way.
+- **Trade from Telegram (optional, off by default).** With `AllowTelegramTrading` on, the reply carries **Trade** and **Reset** buttons (Reset puts the panel back to start-up values), with a **Confirm** step if the panel asks for confirmation. Trades go through the panel's own trade code and limits, and Neo reports the tickets placed. Only the newest message's buttons work, and a tap places nothing if the panel changed since the message was sent. The panel's **Trade** button keeps working either way.
 
 Loading a signal only fills the panel. A trade is placed only when you select **Trade** on the panel or tap **Trade** in Telegram.
 
 ## Get started
 
-1. Copy `MQL5/Experts/Neo Position Sizer/` into your terminal's `MQL5\Experts` folder (**File → Open Data Folder** in MT5).
-2. Open `Neo Position Sizer.mq5` in MetaEditor and compile it.
+1. Copy `MQL5/Experts/NeoPositionSizer/` into your terminal's `MQL5\Experts` folder (**File → Open Data Folder** in MT5).
+2. Open `NeoPositionSizer.mq5` in MetaEditor and compile it.
 3. Attach **Neo Position Sizer** to a chart, preferably on a demo account first.
 
 The [user manual](docs/user-manual.md) covers installation, clipboard paste, creating the Telegram bot, finding your chat ID, trading from Telegram, and troubleshooting.
@@ -34,7 +34,7 @@ Neo targets MetaTrader 5. The MT4 sources in `MQL4/` are the unchanged upstream 
 
 | Path | Contents |
 |---|---|
-| `MQL5/Experts/Neo Position Sizer/` | Neo Position Sizer: the upstream 3.17 source with small CoreTrader hooks, plus Neo's own `NeoSignalBridge.mqh` and `Signal*.mqh` files. |
+| `MQL5/Experts/NeoPositionSizer/` | Neo Position Sizer: the upstream 3.17 source with small CoreTrader hooks, plus Neo's own `NeoSignalBridge.mqh` and `Signal*.mqh` files. |
 | `MQL5/Experts/Position Sizer/`, `MQL4/` | The upstream Position Sizer source, kept unchanged for reference and for merging upstream updates. |
 | `MQL5/Scripts/PositionSizer*Tests.mq5` | Test scripts for the signal and Telegram features. Run them on a chart; the Experts log shows `passed` and `failed` counts. |
 | `docs/user-manual.md` | The Neo user manual. |
@@ -50,7 +50,7 @@ Neo keeps the upstream source in its own folders, and keeps its own code in sepa
 
 - **Neo-only files**, carried over unchanged: `NeoSignalBridge.mqh` (connects the features to the panel: signal loading, Telegram replies, Telegram trading) and the six `Signal*.mqh` files.
 - **Small hooks in upstream files**, re-applied by hand after an upgrade. Each is marked with "Neo Position Sizer" or "CoreTrader" in a comment:
-  - `Neo Position Sizer.mq5` (upstream `Position Sizer.mq5`, renamed):
+  - `NeoPositionSizer.mq5` (upstream `Position Sizer.mq5`, renamed):
     - the credit header, version lines and description;
     - the `ApplyPositionSizerSignalText` declaration and the `Signal*.mqh` includes around the upstream includes;
     - `ShowAdditionalSLLabel` and `ShowAdditionalTPLabel` set to `true`;
@@ -76,13 +76,13 @@ Neo keeps the upstream source in its own folders, and keeps its own code in sepa
 
    This updates `MQL5/Experts/Position Sizer/` and `MQL4/`.
 2. Compare the old and new upstream `MQL5/Experts/Position Sizer/` folders to see what changed.
-3. Copy upstream files that Neo does not change straight into `MQL5/Experts/Neo Position Sizer/` (everything except `Position Sizer.mq5`, `Position Sizer.mqh` and `Defines.mqh`).
-4. For those three files, start from the new upstream version and re-apply the hooks listed above. Upstream `Position Sizer.mq5` becomes `Neo Position Sizer.mq5`.
+3. Copy upstream files that Neo does not change straight into `MQL5/Experts/NeoPositionSizer/` (everything except `Position Sizer.mq5`, `Position Sizer.mqh` and `Defines.mqh`).
+4. For those three files, start from the new upstream version and re-apply the hooks listed above. Upstream `Position Sizer.mq5` becomes `NeoPositionSizer.mq5`.
 5. If upstream renamed or reworked anything Neo uses, update `NeoSignalBridge.mqh`. It uses the chart lines (`EntryLine`, `StopLossLine`, `TakeProfitLine`), the `sets` fields for levels and risk, `DoTrade()` and `sets.AskForConfirmation`, `OutputRiskMoney`, `OutputPositionSize` and `ArrayPositionSize`.
 6. Update the upstream version in the credit lines, `UPSTREAM_POSITION_SIZER_VERSION`, NOTICE and this README, and add a CHANGELOG entry.
-7. Compile `Neo Position Sizer.mq5` and both test scripts with 0 errors and 0 warnings.
+7. Compile `NeoPositionSizer.mq5` and both test scripts with 0 errors and 0 warnings.
 8. Run `PositionSizerSignalTests` and `PositionSizerDashboardSignalTests` on a chart, and check that the Experts log shows `failed=0`.
-9. On a demo account, paste a signal, then send one through Telegram, and try `risk 0.5`, **Trade** and **Cancel**.
+9. On a demo account, paste a signal, then send one through Telegram, and try `risk 0.5`, **Trade** and **Reset**.
 
 Make Neo-only changes in Neo's own files, never in the upstream folders.
 
