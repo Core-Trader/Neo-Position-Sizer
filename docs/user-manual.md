@@ -41,12 +41,20 @@ Telegram intake is off by default. Signals from Telegram go through the same sym
 2. **Find your chat ID** (see [Find your chat ID](#find-your-chat-id)).
 3. **Allow Telegram in MT5.** Select **Tools → Options → Expert Advisors**, tick **Allow WebRequest for listed URL**, and add `https://api.telegram.org`.
 4. **Save the token.** In MT5, select **File → Open Data Folder**, then open `MQL5\Files\PositionSizer` (Neo creates this folder the first time it runs). Create `telegram_token.txt` there containing only the token on one line, without the word `bot`. If Windows hides file extensions, make sure the file is not saved as `telegram_token.txt.txt`. Keep this file private and out of GitHub.
-5. **Turn it on.** Press **F7** on the chart and open **Inputs**. The Telegram options are at the end, under **Neo Position Sizer: Telegram signals**. Set `EnableTelegramSignals` to `true`, `TelegramAllowedChatId` to your chat ID, and keep `TelegramPollSeconds` at 3 (2 to 10 is allowed). Select **OK**.
+5. **Turn it on.** Press **F7** on the chart and open **Inputs**. The Telegram options are at the end, under **Neo Position Sizer: Telegram signals**. Set `EnableTelegramSignals` to `true`, `TelegramAllowedChatId` to your chat ID, and keep `TelegramPollSeconds` at 3 (2 to 10 is allowed) and `TelegramMaxMessageAgeSeconds` at 120 (see [Old and mistaken messages](#old-and-mistaken-messages)). Select **OK**.
 6. **Send a signal** to your bot in the private chat. Within a few seconds, Neo opens the review window (or, with Telegram trading on, replies with the sizing and buttons).
 
 If something is missing, Neo keeps running with Telegram switched off and shows an alert that says what to fix, including the full path for the token file.
 
 Telegram only accepts messages from your private chat; groups and channels are ignored, so forward channel signals to your bot.
+
+Only one chart reads the bot at a time. If Telegram is turned on for Neo on a second chart, that chart says "Telegram is already active on another chart" and works as a normal position sizer. When the first chart closes or Neo is removed from it, reattach Neo (or change any input) on the other chart to take over Telegram.
+
+### Old and mistaken messages
+
+- **Old messages are ignored.** Telegram keeps messages for up to a day, so signals and commands sent while Neo was off (PC asleep, terminal closed, EA removed) would otherwise arrive late. Neo ignores any typed message older than `TelegramMaxMessageAgeSeconds` (120 seconds by default; 0 turns the check off), then replies once, for example "Ignored 3 old message(s), the oldest sent at 2026.12.06 08:12 … Send a signal or command again if it is still valid." The age uses your PC's clock, so keep it set automatically. Button taps on old messages are already refused ("This signal is no longer active").
+- **Text that isn't a signal or command** (for example "ok" or "thanks") gets a short reply: "Not a signal or command…". The panel is not changed.
+- **Text that looks like a signal but has a mistake** (for example a missing `@` or TPs without commas) gets a reply saying what is wrong. The panel is not changed. See [Signal format](#signal-format).
 
 ### Create your Telegram bot
 
@@ -132,6 +140,8 @@ With Telegram trading on:
 - **The getUpdates page shows `"result":[]`:** Press **Start** in the bot chat and send a new message, then refresh. If it stays empty, another program (or Neo with Telegram on) is already reading the bot’s messages; use @userinfobot instead.
 - **The getUpdates page shows `Unauthorized` or `Not Found`:** The token in the address is wrong. Keep `bot` directly before the token.
 - **No Telegram signal arrives:** Check `EnableTelegramSignals`, the private chat ID, WebRequest permission, and the Experts log. If the bot ever had a webhook, open `https://api.telegram.org/botYOUR_TOKEN/deleteWebhook` once.
+- **"Ignored N old message(s)":** those messages were sent more than `TelegramMaxMessageAgeSeconds` before Neo read them. Send them again if they are still valid. If it happens for messages you just sent, check that your PC's clock is set automatically.
+- **"Telegram is already active on another chart":** another chart is reading the bot. Turn Telegram off there, or use that chart.
 - **Trade button answers "This signal is no longer active":** use the buttons on the newest message, or send `status` for a fresh one.
 - **"No order was placed":** check the MT5 Experts log; common causes are the market being closed, Algo Trading being off, or a panel trading limit.
 - **Symbol not found or ambiguous:** Check the broker’s Market Watch symbol names. Neo only accepts a unique broker match.

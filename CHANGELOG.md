@@ -4,6 +4,11 @@ Neo Position Sizer releases by CoreTrader. For changes in the upstream Position 
 
 ## Unreleased
 
+### Added
+- Telegram messages older than `TelegramMaxMessageAgeSeconds` (new input, default 120 seconds; 0 = off) are ignored, so signals and commands sent while Neo was off never act late. Neo replies once with how many it ignored and when the oldest was sent.
+- Only one chart reads the Telegram bot at a time; a second chart says so and works as a normal position sizer.
+- Telegram text that is neither a signal nor a command gets a short "Not a signal or command" reply.
+
 ### Changed
 - Neo's folder and main file no longer contain spaces: `MQL5/Experts/NeoPositionSizer/NeoPositionSizer.mq5`, which compiles straight to `NeoPositionSizer.ex5`. After updating, remove the old `MQL5\Experts\Neo Position Sizer` folder and attach Neo to your charts again. Panel settings and the Telegram token in `MQL5\Files\PositionSizer` are kept.
 

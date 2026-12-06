@@ -207,6 +207,7 @@ input bool EnableTelegramSignals = false; // Enable Telegram signal intake (disa
 input long TelegramAllowedChatId = 0; // Private Telegram chat ID permitted to send signals.
 input int TelegramPollSeconds = 3; // Poll interval in seconds when Telegram intake is enabled.
 input bool AllowTelegramTrading = false; // Allow placing trades from Telegram (PC Trade button keeps working).
+input int TelegramMaxMessageAgeSeconds = 120; // Ignore Telegram messages older than this many seconds (0 = off).
 
 CPositionSizeCalculator* ExtDialog;
 
