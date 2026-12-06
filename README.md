@@ -38,6 +38,7 @@ Neo targets MetaTrader 5. The MT4 sources in `MQL4/` are the unchanged upstream 
 | `MQL5/Experts/Position Sizer/`, `MQL4/` | The upstream Position Sizer source, kept unchanged for reference and for merging upstream updates. |
 | `MQL5/Scripts/PositionSizer*Tests.mq5` | Test scripts for the signal and Telegram features. Run them on a chart; the Experts log shows `passed` and `failed` counts. |
 | `docs/user-manual.md` | The Neo user manual. |
+| `docs/test-terminals.md` | The MT5 terminals CoreTrader tests in, where each one's data folder is, what may run there, and how to deploy and compile. |
 | `CHANGELOG.md` | Neo releases and what changed. |
 | `RELEASING.md` | How to publish a Neo release, including the naming rules for tags and downloads (the compiled EA is always `NeoPositionSizer.ex5`). |
 | `.github/workflows/release-assets.yml` | Checks every published release against those naming rules. |
