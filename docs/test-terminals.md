@@ -25,4 +25,4 @@ For each terminal:
    The log (`NeoPositionSizer.log`, next to the source) must end with `0 errors, 0 warnings`.
 3. On the OANDA demo terminal only, also copy `MQL5/Scripts/PositionSizer*Tests.mq5` to `<data folder>\MQL5\Scripts` and compile them the same way.
 
-The Telegram token file belongs in the OANDA data folder: `<data folder>\MQL5\Files\PositionSizer\telegram_token.txt` (see the [user manual](user-manual.md#receive-signals-from-telegram-optional)). Never put it in the other terminals or in this repository.
+The Telegram token file belongs in the OANDA data folder: `<data folder>\MQL5\Files\NeoPositionSizer\telegram_token.txt` (not the EA's own `MQL5\Experts\NeoPositionSizer` folder) (see the [user manual](user-manual.md#receive-signals-from-telegram-optional)). Never put it in the other terminals or in this repository.
