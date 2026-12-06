@@ -1,0 +1,49 @@
+# Neo Position Sizer by CoreTrader: release downloads must follow RELEASING.md.
+name: Release asset names
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to check (for example neo-v1.0)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check tag and asset names
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          status=0
+          if [[ ! "$TAG" =~ ^neo-v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "::error::Tag '$TAG' must look like neo-v1.0 or neo-v1.0.1 (see RELEASING.md)."
+            status=1
+          fi
+          names=$(gh api "repos/$REPO/releases/tags/$TAG" --jq '.assets[].name')
+          if [ -z "$names" ]; then
+            echo "::error::Release $TAG has no downloads; attach NeoPositionSizer.ex5."
+            exit 1
+          fi
+          while IFS= read -r name; do
+            if [[ ! "$name" =~ ^[A-Za-z0-9._-]+$ ]]; then
+              echo "::error::Download '$name' may only use letters, digits, '.', '_' and '-' (see RELEASING.md)."
+              status=1
+            else
+              echo "OK: $name"
+            fi
+          done <<< "$names"
+          if ! grep -qx 'NeoPositionSizer.ex5' <<< "$names"; then
+            echo "::error::The compiled EA must be attached as NeoPositionSizer.ex5."
+            status=1
+          fi
+          exit $status
