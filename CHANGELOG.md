@@ -12,7 +12,8 @@ Neo Position Sizer releases by CoreTrader. For changes in the upstream Position 
 
 ### Changed
 - With Telegram trading on, the sizing reply's buttons are **Trade** and **Reset** (Reset replaces Cancel). With trading off, the reply carries **Reset** alone. Confirm/Back and Switch chart/Cancel are unchanged.
-- Neo's folder and main file no longer contain spaces: `MQL5/Experts/NeoPositionSizer/NeoPositionSizer.mq5`, which compiles straight to `NeoPositionSizer.ex5`. After updating, remove the old `MQL5\Experts\Neo Position Sizer` folder and attach Neo to your charts again. Panel settings and the Telegram token in `MQL5\Files\PositionSizer` are kept.
+- Neo's folder and main file no longer contain spaces: `MQL5/Experts/NeoPositionSizer/NeoPositionSizer.mq5`, which compiles straight to `NeoPositionSizer.ex5`. After updating, remove the old `MQL5\Experts\Neo Position Sizer` folder and attach Neo to your charts again. Panel settings are kept.
+- Neo's own files moved from `MQL5\Files\PositionSizer` to `MQL5\Files\NeoPositionSizer`. Move `telegram_token.txt` there after updating; if it is still in the old folder, Neo's alert says to move it. The old folder can then be deleted.
 
 ## Neo 1.0 (based on Position Sizer 3.17)
 

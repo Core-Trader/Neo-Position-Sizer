@@ -97,14 +97,14 @@ void SetPositionSizerSignalStatus(const string message,const bool error=false)
 // The draft keeps the source on line 1 and the signal on line 2, so a Telegram signal is re-applied as Telegram.
 void SaveChartSwitchSignal(const string text,const string source)
 {
-    if(!WriteSignalDraft("PositionSizer\\signal_switch_draft.txt",source,text))
+    if(!WriteSignalDraft(NeoFilesFolder+"\\signal_switch_draft.txt",source,text))
         SetPositionSizerSignalStatus("Could not save signal for chart switch.",true);
 }
 
 string LoadChartSwitchSignal(string &source)
 {
-    string text=ReadSignalDraft("PositionSizer\\signal_switch_draft.txt",source);
-    FileDelete("PositionSizer\\signal_switch_draft.txt");
+    string text=ReadSignalDraft(NeoFilesFolder+"\\signal_switch_draft.txt",source);
+    FileDelete(NeoFilesFolder+"\\signal_switch_draft.txt");
     return text;
 }
 
@@ -112,7 +112,7 @@ bool SwitchChartForSignal(const string text,const string source,const string res
 {
     SaveChartSwitchSignal(text,source);
     if(!ChartSetSymbolPeriod(ChartID(),resolved,PERIOD_CURRENT))
-      { FileDelete("PositionSizer\\signal_switch_draft.txt"); SignalRejected("MT5 could not switch the chart symbol.",source); return false; }
+      { FileDelete(NeoFilesFolder+"\\signal_switch_draft.txt"); SignalRejected("MT5 could not switch the chart symbol.",source); return false; }
     SetPositionSizerSignalStatus("Chart changing to "+resolved+". The signal will be reviewed again after the chart loads.");
     if(source=="Telegram") TelegramReply("Switching the chart to "+resolved+"...");
     return true;

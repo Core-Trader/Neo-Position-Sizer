@@ -128,8 +128,16 @@ void OnStart()
    Check(StringFind(TelegramTradeResultText(bt,bv,none_t,none_v,"USDJPY",2),"No order was placed")==0,"nothing placed reported");
    // Review fix 4: the chart-switch draft keeps both the source and the signal.
    string draft_source="";
-   Check(WriteSignalDraft("PositionSizer\\test_draft.txt","Telegram",example) &&
-         ReadSignalDraft("PositionSizer\\test_draft.txt",draft_source)==example && draft_source=="Telegram","draft round trip");
+   Check(WriteSignalDraft(NeoFilesFolder+"\\test_draft.txt","Telegram",example) &&
+         ReadSignalDraft(NeoFilesFolder+"\\test_draft.txt",draft_source)==example && draft_source=="Telegram","draft round trip");
+   FileDelete(NeoFilesFolder+"\\test_draft.txt");
+   // Neo's own files live in MQL5\Files\NeoPositionSizer.
+   Check(NeoFilesFolder=="NeoPositionSizer","Neo files folder name");
+   Check(TelegramTokenPath=="NeoPositionSizer\\telegram_token.txt" && TelegramOffsetPath=="NeoPositionSizer\\telegram_offset.txt",
+         "token and offset files are in the Neo folder");
+   string move=TelegramTokenMoveText("C:\\Data\\MQL5\\Files\\PositionSizer\\telegram_token.txt","C:\\Data\\MQL5\\Files\\NeoPositionSizer");
+   Check(StringFind(move,"Move telegram_token.txt")==0 && StringFind(move,"\\PositionSizer\\telegram_token.txt")>0 &&
+         StringFind(move,"\\NeoPositionSizer")>0,"token in the old folder gets a move message naming both folders");
    // The user manual's "Signal format" examples.
    Check(ParsePositionSizerSignal("sell EURUSD@1.0850 | sl: 1.0900 | tp: 1.0800",signal,error) && !signal.buy && signal.target_count==1,
          "manual: lowercase sell without spaces around @");
