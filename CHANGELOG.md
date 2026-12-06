@@ -2,6 +2,11 @@
 
 Neo Position Sizer releases by CoreTrader. For changes in the upstream Position Sizer, see [EarnForex/PositionSizer](https://github.com/EarnForex/PositionSizer).
 
+## Unreleased
+
+### Changed
+- Neo's folder and main file no longer contain spaces: `MQL5/Experts/NeoPositionSizer/NeoPositionSizer.mq5`, which compiles straight to `NeoPositionSizer.ex5`. After updating, remove the old `MQL5\Experts\Neo Position Sizer` folder and attach Neo to your charts again. Panel settings and the Telegram token in `MQL5\Files\PositionSizer` are kept.
+
 ## Neo 1.0 (based on Position Sizer 3.17)
 
 ### Added

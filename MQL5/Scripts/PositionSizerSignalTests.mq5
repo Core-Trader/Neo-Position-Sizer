@@ -1,11 +1,11 @@
 #property strict
 #property script_show_inputs
 
-#include "..\Experts\Neo Position Sizer\SignalInput.mqh"
-#include "..\Experts\Neo Position Sizer\SignalReview.mqh"
-#include "..\Experts\Neo Position Sizer\SignalTelegram.mqh"
-#include "..\Experts\Neo Position Sizer\SignalDashboard.mqh"
-#include "..\Experts\Neo Position Sizer\SignalTelegramTrade.mqh"
+#include "..\Experts\NeoPositionSizer\SignalInput.mqh"
+#include "..\Experts\NeoPositionSizer\SignalReview.mqh"
+#include "..\Experts\NeoPositionSizer\SignalTelegram.mqh"
+#include "..\Experts\NeoPositionSizer\SignalDashboard.mqh"
+#include "..\Experts\NeoPositionSizer\SignalTelegramTrade.mqh"
 
 int passed=0,failed=0;
 void Check(const bool condition,const string name)
