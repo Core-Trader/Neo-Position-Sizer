@@ -65,15 +65,15 @@ void TelegramClearActiveButtons()
     TelegramActiveMessageId=0; TelegramActiveKey=0; TelegramAwaitingConfirm=false; TelegramShownHasSnapshot=false;
 }
 
-// Sends text with two buttons and makes it the only message whose buttons work. A trade offer
+// Sends text with one or two buttons (label2 "" = one) and makes it the only message whose buttons work. A trade offer
 // remembers the panel values it showed, so a later tap cannot trade different ones.
 void TelegramOffer(const string text,const string label1,const string action1,const string label2,const string action2,
                    const bool trade_offer=false)
 {
     TelegramClearActiveButtons();
     long key=++TelegramNextKey;
-    long message_id=TelegramReply(text,TelegramKeyboard(label1,BuildTelegramCallbackData(action1,key),
-                                                         label2,BuildTelegramCallbackData(action2,key)));
+    long message_id=TelegramReply(text,TelegramKeyboard(label1,BuildTelegramCallbackData(action1,key),label2,
+                                                         (label2=="" ? "" : BuildTelegramCallbackData(action2,key))));
     if(message_id<=0) return;
     TelegramActiveMessageId=message_id; TelegramActiveKey=key;
     TelegramShownHasSnapshot=trade_offer;
@@ -143,12 +143,26 @@ string TelegramPanelSummary()
                                      TelegramTradingOn(),warning);
 }
 
-// Replies with the panel's current sizing; with Telegram trading on, it carries Trade/Cancel buttons.
+// Replies with the panel's current sizing, with Trade + Reset buttons (Telegram trading on) or Reset alone.
 void SendTelegramSummary()
 {
     if(!PositionSizerTelegramActive) return;
-    if(TelegramTradingOn()) TelegramOffer(TelegramPanelSummary(),"Trade","trade","Cancel","cancel",true);
-    else { TelegramClearActiveButtons(); TelegramReply(TelegramPanelSummary()); }
+    string label1="",action1="",label2="",action2="";
+    TelegramSummaryButtons(TelegramTradingOn(),label1,action1,label2,action2);
+    TelegramOffer(TelegramPanelSummary(),label1,action1,label2,action2,TelegramTradingOn());
+}
+
+// Puts Entry, SL, TPs and the stop-limit price back to start-up values, as upstream's hard reset on a
+// symbol change does. Inputs, risk, the token file and other panel settings are not touched.
+void NeoResetPanelLevels()
+{
+    sets.EntryLevel=0; sets.StopLossLevel=0; sets.StopLoss=0;
+    sets.TakeProfitLevel=0; sets.TakeProfit=0;
+    for(int i=0;i<ArraySize(sets.TP);i++) sets.TP[i]=0;
+    sets.StopPriceLevel=0; sets.StopLimit=0;
+    sets.ATRMultiplierSL=0; sets.ATRMultiplierTP=0; // As for a loaded signal: recomputed from the new lines.
+    Initialization(); // Fills the defaults and moves (or removes) the chart lines, which the panel re-reads.
+    ExtDialog.RefreshValues(); ExtDialog.MoveAndResize(); ChartRedraw();
 }
 
 // The panel re-reads Entry, SL and TP from the chart lines on every recalculation
@@ -360,6 +374,13 @@ void TelegramHandleCallback(const TelegramUpdate &update)
         string text=TelegramPendingSwitchText, symbol=TelegramPendingSwitchSymbol;
         TelegramClearActiveButtons(); TelegramPendingSwitchText=""; TelegramPendingSwitchSymbol="";
         if(text!="" && symbol!="") SwitchChartForSignal(text,"Telegram",symbol);
+    }
+    else if(action=="reset")
+    {
+        TelegramClearActiveButtons(); TelegramPendingSwitchText=""; TelegramPendingSwitchSymbol="";
+        NeoResetPanelLevels();
+        SetPositionSizerSignalStatus("Panel reset from Telegram.");
+        TelegramReply(TelegramResetDoneText());
     }
     else // back, cancel
     {

@@ -276,11 +276,13 @@ bool TelegramPost(const string token,const string method,const string body_json,
    return true;
   }
 
-// One row of two inline buttons.
+// One row of inline buttons: two, or one when label2 is empty.
 string TelegramKeyboard(const string label1,const string data1,const string label2,const string data2)
   {
-   return "[[{\"text\":\""+TelegramJsonEscape(label1)+"\",\"callback_data\":\""+TelegramJsonEscape(data1)+"\"},"+
-          "{\"text\":\""+TelegramJsonEscape(label2)+"\",\"callback_data\":\""+TelegramJsonEscape(data2)+"\"}]]";
+   string row="{\"text\":\""+TelegramJsonEscape(label1)+"\",\"callback_data\":\""+TelegramJsonEscape(data1)+"\"}";
+   if(label2!="")
+      row+=",{\"text\":\""+TelegramJsonEscape(label2)+"\",\"callback_data\":\""+TelegramJsonEscape(data2)+"\"}";
+   return "[["+row+"]]";
   }
 
 // Returns the new message_id, or 0 on failure. keyboard_json is "" or an inline_keyboard array.

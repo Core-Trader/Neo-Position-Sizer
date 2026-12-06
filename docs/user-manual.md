@@ -115,17 +115,19 @@ You can reply to change it. Neo updates the panel exactly as if you typed into i
 - `lots 0.2` sets the position size to 0.2 lots.
 - `status` sends the current sizing again.
 
+Each sizing reply carries a **Reset** button (next to **Trade** when Telegram trading is on). **Reset** puts Entry, Stop Loss, the Take Profits and the stop-limit price back to the values Neo starts with, as if it had just been attached. Neo then replies "Panel reset to start-up values. Orders and positions were not touched." It does not change your inputs (chat ID and the other Telegram settings), the token file, the risk, or any other panel setting, and it never closes or changes orders or positions.
+
 ### Place trades from Telegram (optional)
 
 By default, Telegram cannot place trades: you place them with the panel's **Trade** button. To also trade from Telegram, set `AllowTelegramTrading` to `true` in the same input group. The panel's **Trade** button keeps working either way.
 
 With Telegram trading on:
 
-- A Telegram signal loads straight into the panel, without the MT5 review window, and the sizing reply carries **Trade** and **Cancel** buttons.
+- A Telegram signal loads straight into the panel, without the MT5 review window, and the sizing reply carries **Trade** and **Reset** buttons.
 - If the signal is for another symbol, Neo asks in Telegram, with **Switch chart** and **Cancel** buttons.
 - **Trade** places the trade with the panel's current values. If **Ask for confirmation** is ticked on the panel's Trading tab, Neo first sends a final summary with **Confirm** and **Back** buttons.
 - Neo then replies with the orders or positions it placed, or says that nothing was placed. In that case, the MT5 Experts log has the reason (trading limits, market closed, broker rejection).
-- **Cancel** removes the buttons and places nothing. The signal's values stay on the panel, so you can still trade from the PC; the next signal replaces them. **Cancel** on a **Switch chart** question leaves the chart and panel unchanged.
+- **Reset** places nothing and clears the signal from the panel (see [Sizing replies](#sizing-replies)). If you don't tap anything, the signal's values stay on the panel, so you can still trade from the PC; the next signal replaces them. **Back** on the Confirm step places nothing and leaves the values on the panel. **Cancel** on a **Switch chart** question leaves the chart and panel unchanged.
 - If the panel's symbol, direction, order type, entry, stop loss, number of TPs or position size changed after the message was sent, **Trade** places nothing. Neo says so and sends a fresh summary with new buttons. For instant orders, the entry and position size follow the live price, as with the panel's own **Trade** button.
 - On a netting account, a trade that adds to your existing position is reported as placed, with the added lots.
 - Only the newest message's buttons work. Buttons on older messages, or from before Neo restarted, answer "This signal is no longer active".

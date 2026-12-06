@@ -155,6 +155,15 @@ void OnStart()
    Check(LooksLikeSignalAttempt("BUY USDJPY 159.153 | SL: 157.916 | TP: 159.330") && LooksLikeSignalAttempt("sell eurusd @ 1.08"),
          "malformed signals still count as signal attempts");
    Check(StringFind(TelegramNotUnderstoodText(),"Not a signal or command")==0,"short reply for non-signal text");
+   // Summary buttons: Trade + Reset with Telegram trading on, Reset alone with it off.
+   string l1="",a1="",l2="",a2="";
+   TelegramSummaryButtons(true,l1,a1,l2,a2);
+   Check(l1=="Trade" && a1=="trade" && l2=="Reset" && a2=="reset","trading on offers Trade and Reset");
+   TelegramSummaryButtons(false,l1,a1,l2,a2);
+   Check(l1=="Reset" && a1=="reset" && l2=="" && a2=="","trading off offers Reset only");
+   Check(TelegramKeyboard("Reset","reset:7","","")=="[[{\"text\":\"Reset\",\"callback_data\":\"reset:7\"}]]",
+         "one-button keyboard json");
+   Check(TelegramResetDoneText()=="Panel reset to start-up values. Orders and positions were not touched.","reset reply text");
    // Root-cause probe: a chart edit box cannot hold the full sample signal.
    string probe="PS_SignalLengthProbe";
    ObjectCreate(ChartID(),probe,OBJ_EDIT,0,0,0);

@@ -39,6 +39,18 @@ bool LooksLikeSignalAttempt(const string text)
    return words[0]=="BUY" || words[0]=="SELL" || words[0]=="LONG" || words[0]=="SHORT";
   }
 
+// Buttons under a sizing summary: Trade + Reset with Telegram trading on, Reset alone with it off.
+void TelegramSummaryButtons(const bool trading_on,string &label1,string &action1,string &label2,string &action2)
+  {
+   if(trading_on) { label1="Trade"; action1="trade"; label2="Reset"; action2="reset"; }
+   else           { label1="Reset"; action1="reset"; label2="";      action2=""; }
+  }
+
+string TelegramResetDoneText()
+  {
+   return "Panel reset to start-up values. Orders and positions were not touched.";
+  }
+
 string TelegramNotUnderstoodText()
   {
    return "Not a signal or command. Send a signal such as BUY USDJPY @ 159.153 | SL: 157.916 | TP: 159.330, "
