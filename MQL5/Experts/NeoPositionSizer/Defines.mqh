@@ -14,20 +14,20 @@
 #include <Trade\Trade.mqh>
 
 // Additional checkbox bitmaps:
-#resource "\\Experts\\Neo Position Sizer\\Images\\CheckBoxOnDark.bmp"
-#resource "\\Experts\\Neo Position Sizer\\Images\\CheckBoxOffDark.bmp"
-#resource "\\Experts\\Neo Position Sizer\\Images\\CheckBoxOnDark17.bmp"
-#resource "\\Experts\\Neo Position Sizer\\Images\\CheckBoxOffDark17.bmp"
-#resource "\\Experts\\Neo Position Sizer\\Images\\CheckBoxOn17.bmp"
-#resource "\\Experts\\Neo Position Sizer\\Images\\CheckBoxOff17.bmp"
+#resource "\\Experts\\NeoPositionSizer\\Images\\CheckBoxOnDark.bmp"
+#resource "\\Experts\\NeoPositionSizer\\Images\\CheckBoxOffDark.bmp"
+#resource "\\Experts\\NeoPositionSizer\\Images\\CheckBoxOnDark17.bmp"
+#resource "\\Experts\\NeoPositionSizer\\Images\\CheckBoxOffDark17.bmp"
+#resource "\\Experts\\NeoPositionSizer\\Images\\CheckBoxOn17.bmp"
+#resource "\\Experts\\NeoPositionSizer\\Images\\CheckBoxOff17.bmp"
 
 // Additional radiogroup button bitmaps:
-#resource "\\Experts\\Neo Position Sizer\\Images\\RadioButtonOnDark.bmp"
-#resource "\\Experts\\Neo Position Sizer\\Images\\RadioButtonOffDark.bmp"
-#resource "\\Experts\\Neo Position Sizer\\Images\\RadioButtonOn16Dark.bmp"
-#resource "\\Experts\\Neo Position Sizer\\Images\\RadioButtonOff16Dark.bmp"
-#resource "\\Experts\\Neo Position Sizer\\Images\\RadioButtonOn16.bmp"
-#resource "\\Experts\\Neo Position Sizer\\Images\\RadioButtonOff16.bmp"
+#resource "\\Experts\\NeoPositionSizer\\Images\\RadioButtonOnDark.bmp"
+#resource "\\Experts\\NeoPositionSizer\\Images\\RadioButtonOffDark.bmp"
+#resource "\\Experts\\NeoPositionSizer\\Images\\RadioButtonOn16Dark.bmp"
+#resource "\\Experts\\NeoPositionSizer\\Images\\RadioButtonOff16Dark.bmp"
+#resource "\\Experts\\NeoPositionSizer\\Images\\RadioButtonOn16.bmp"
+#resource "\\Experts\\NeoPositionSizer\\Images\\RadioButtonOff16.bmp"
 
 color CONTROLS_EDIT_COLOR_ENABLE  = C'255,255,255';
 color CONTROLS_EDIT_COLOR_DISABLE = C'221,221,211';

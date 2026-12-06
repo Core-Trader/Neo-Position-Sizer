@@ -5,11 +5,11 @@ Neo Position Sizer is the Position Sizer project modified by CoreTrader. It can 
 ## Install Neo Position Sizer
 
 1. In MT5, select **File → Open Data Folder**.
-2. Open `MQL5\Experts` and copy the complete `Neo Position Sizer` folder there. Keep the folder name as shown so its images and other resources resolve correctly.
-3. In MetaEditor, open `MQL5\Experts\Neo Position Sizer\Neo Position Sizer.mq5` and compile it.
+2. Open `MQL5\Experts` and copy the complete `NeoPositionSizer` folder there. Keep the folder name exactly as shown (no spaces) so its images and other resources resolve correctly.
+3. In MetaEditor, open `MQL5\Experts\NeoPositionSizer\NeoPositionSizer.mq5` and compile it.
 4. In MT5, refresh **Navigator → Expert Advisors**, then attach **Neo Position Sizer** to a demo chart.
 
-The upstream Position Sizer source is kept separately in `MQL5\Experts\Position Sizer`. Make manual Neo changes only in `MQL5\Experts\Neo Position Sizer`.
+The upstream Position Sizer source is kept separately in `MQL5\Experts\Position Sizer`. Make manual Neo changes only in `MQL5\Experts\NeoPositionSizer`.
 
 ## Paste a signal
 
