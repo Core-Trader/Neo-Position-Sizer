@@ -12,7 +12,7 @@ This is an independent fork. It is not affiliated with or supported by EarnForex
 
 Everything in Position Sizer 3.17 works as before: position size from your risk, account size and currency, symbol, commission and other settings, plus margin, portfolio risk and profit, swaps, and trading from the panel. Neo adds:
 
-- **Paste a signal from the clipboard.** Copy a signal such as `BUY USDJPY @ 159.153 | SL: 157.916 | TP: 159.330, 159.506, 159.683`, select **Paste from clipboard**, review it, and Neo fills Entry, Stop Loss and up to the panel's number of Take Profits. Multi-line signals are fine.
+- **Paste a signal from the clipboard.** Copy a signal such as `BUY USDJPY @ 159.153 | SL: 157.916 | TP: 159.330, 159.506, 159.683`, select **Paste from clipboard**, review it, and Neo fills Entry, Stop Loss and up to the panel's number of Take Profits. Multi-line signals are fine. The format is `DIRECTION SYMBOL @ ENTRY | SL: PRICE | TP: PRICE1, PRICE2, ...` with one to five comma-separated TPs; see [Signal format](docs/user-manual.md#signal-format) for exactly what is accepted.
 - **Symbol and order checks.** Neo matches the broker's symbol name (for example `USDJPY.pro`) only when the match is unique, offers to switch the chart when the signal is for another symbol, and suggests Instant, Limit or Stop from the live quote.
 - **Receive signals from Telegram (optional).** Send a signal to your own private bot and Neo loads it. Only your allowlisted private chat is accepted.
 - **Sizing replies in Telegram.** Neo replies with the order, SL, TPs, risk in % and money, and position size. Reply `risk 0.5`, `lots 0.2` or `status` to change or refresh it. Neo warns when the size is too small to place every TP.
