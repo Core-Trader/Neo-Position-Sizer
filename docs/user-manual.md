@@ -11,13 +11,61 @@ Neo Position Sizer is the Position Sizer project modified by CoreTrader. It can 
 
 The upstream Position Sizer source is kept separately in `MQL5\Experts\Position Sizer`. Make manual Neo changes only in `MQL5\Experts\Neo Position Sizer`.
 
+## Signal format
+
+Pasted and Telegram signals use the same format: three parts separated by `|`.
+
+```text
+DIRECTION SYMBOL @ ENTRY | SL: PRICE | TP: PRICE1, PRICE2, ...
+```
+
+Example:
+
+```text
+BUY USDJPY @ 159.153 | SL: 157.916 | TP: 159.330, 159.506, 159.683, 159.860, 160.036
+```
+
+| Part | What is accepted |
+|---|---|
+| `DIRECTION` | `BUY` or `LONG`, `SELL` or `SHORT`, in any case. |
+| `SYMBOL` | The symbol as your broker names it, or a shorter form such as `USDJPY` when it matches exactly one broker symbol (for example `USDJPY.pro`). |
+| `@ ENTRY` | `@`, then the entry price. Spaces around `@` are optional. |
+| `SL: PRICE` | `SL:`, then the stop-loss price. |
+| `TP: PRICE1, PRICE2, ...` | `TP:`, then **one to five** take-profit prices **separated by commas**. Spaces after the commas are optional; spaces alone do not separate prices. |
+
+**Prices:** positive numbers, with a dot as the decimal point (`159.153`). No commas inside a price, thousands separators, currency signs or units.
+
+**Price order:**
+- For **BUY**: SL below the entry; every TP above the entry, each higher than the one before.
+- For **SELL**: SL above the entry; every TP below the entry, each lower than the one before.
+
+**Layout:** line breaks and extra spaces are fine, so a signal copied over several lines still works. Upper or lower case is fine for `BUY`, `SL:` and `TP:`.
+
+More examples that work:
+
+```text
+sell EURUSD@1.0850 | sl: 1.0900 | tp: 1.0800
+LONG XAUUSD @ 2350.50 | SL: 2340.00 | TP: 2360.00,2370.00
+```
+
+These are rejected, and Neo says why without changing the panel:
+
+| Signal | Why it is rejected |
+|---|---|
+| `BUY USDJPY 159.153 \| SL: 157.916 \| TP: 159.330` | No `@` before the entry. |
+| `BUY USDJPY @ 159.153 \| TP: 159.330 \| SL: 157.916` | SL and TP are in the wrong order. |
+| `BUY USDJPY @ 159.153 \| SL: 157.916 \| TP: 159.330 159.506` | The TPs are not separated by commas. |
+| `BUY USDJPY @ 159.153 \| SL: 160.000 \| TP: 159.330` | For a BUY, the SL must be below the entry. |
+| `BUY USDJPY @ 159,153 \| SL: 157,916 \| TP: 159,330` | Commas are used as decimal points. |
+| A signal with six or more TPs | At most five TPs are allowed. |
+
 ## Paste a signal
 
 MT5 text boxes hold at most 63 characters, which is shorter than a full signal, so Neo reads the signal straight from the Windows clipboard. This needs DLL imports for Neo Position Sizer: press **F7** on the chart, open the **Dependencies** tab, tick **Allow DLL imports**, and select **OK**. Neo only uses the standard Windows clipboard functions.
 
 On the dashboard’s **Main** tab:
 
-1. Copy a signal in this format (from Telegram, a browser, or any text editor; line breaks are fine):
+1. Copy a signal in the [signal format](#signal-format) (from Telegram, a browser, or any text editor; line breaks are fine):
 
    ```text
    BUY USDJPY @ 159.153 | SL: 157.916 | TP: 159.330, 159.506, 159.683, 159.860, 160.036

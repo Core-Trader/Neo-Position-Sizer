@@ -130,6 +130,18 @@ void OnStart()
    string draft_source="";
    Check(WriteSignalDraft("PositionSizer\\test_draft.txt","Telegram",example) &&
          ReadSignalDraft("PositionSizer\\test_draft.txt",draft_source)==example && draft_source=="Telegram","draft round trip");
+   // The user manual's "Signal format" examples.
+   Check(ParsePositionSizerSignal("sell EURUSD@1.0850 | sl: 1.0900 | tp: 1.0800",signal,error) && !signal.buy && signal.target_count==1,
+         "manual: lowercase sell without spaces around @");
+   Check(ParsePositionSizerSignal("LONG XAUUSD @ 2350.50 | SL: 2340.00 | TP: 2360.00,2370.00",signal,error) && signal.buy && signal.target_count==2,
+         "manual: LONG with TPs separated by a bare comma");
+   Check(!ParsePositionSizerSignal("BUY USDJPY 159.153 | SL: 157.916 | TP: 159.330",signal,error),"manual: missing @ rejected");
+   Check(!ParsePositionSizerSignal("BUY USDJPY @ 159.153 | TP: 159.330 | SL: 157.916",signal,error),"manual: TP before SL rejected");
+   Check(!ParsePositionSizerSignal("BUY USDJPY @ 159.153 | SL: 157.916 | TP: 159.330 159.506",signal,error),"manual: space-separated TPs rejected");
+   Check(!ParsePositionSizerSignal("BUY USDJPY @ 159.153 | SL: 160.000 | TP: 159.330",signal,error),"manual: BUY with SL above entry rejected");
+   Check(!ParsePositionSizerSignal("BUY USDJPY @ 159,153 | SL: 157,916 | TP: 159,330",signal,error),"manual: comma decimals rejected");
+   Check(!ParsePositionSizerSignal("BUY USDJPY @ 159.153 | SL: 157.916 | TP: 159.2, 159.3, 159.4, 159.5, 159.6, 159.7",signal,error),
+         "manual: six TPs rejected");
    // Root-cause probe: a chart edit box cannot hold the full sample signal.
    string probe="PS_SignalLengthProbe";
    ObjectCreate(ChartID(),probe,OBJ_EDIT,0,0,0);
