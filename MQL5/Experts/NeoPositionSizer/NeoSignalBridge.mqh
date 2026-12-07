@@ -11,6 +11,7 @@
 string TelegramLockName="NeoPositionSizer.TelegramChart"; // Terminal global variable: the chart reading the bot.
 int TelegramIgnoredCount=0;      // Stale messages skipped since the last report.
 long TelegramIgnoredOldest=0;    // Send time (UTC) of the oldest one.
+string TelegramLastError="";     // Last poll error reported, so a lasting one is reported once.
 bool PositionSizerTelegramActive=false;
 long PositionSizerTelegramOffset=0;
 ulong NextPositionSizerTelegramPoll=0; // GetTickCount64() milliseconds: keeps running when the market is closed, unlike TimeCurrent().
@@ -97,14 +98,14 @@ void SetPositionSizerSignalStatus(const string message,const bool error=false)
 // The draft keeps the source on line 1 and the signal on line 2, so a Telegram signal is re-applied as Telegram.
 void SaveChartSwitchSignal(const string text,const string source)
 {
-    if(!WriteSignalDraft("PositionSizer\\signal_switch_draft.txt",source,text))
+    if(!WriteSignalDraft(NeoFilesFolder+"\\signal_switch_draft.txt",source,text))
         SetPositionSizerSignalStatus("Could not save signal for chart switch.",true);
 }
 
 string LoadChartSwitchSignal(string &source)
 {
-    string text=ReadSignalDraft("PositionSizer\\signal_switch_draft.txt",source);
-    FileDelete("PositionSizer\\signal_switch_draft.txt");
+    string text=ReadSignalDraft(NeoFilesFolder+"\\signal_switch_draft.txt",source);
+    FileDelete(NeoFilesFolder+"\\signal_switch_draft.txt");
     return text;
 }
 
@@ -112,7 +113,7 @@ bool SwitchChartForSignal(const string text,const string source,const string res
 {
     SaveChartSwitchSignal(text,source);
     if(!ChartSetSymbolPeriod(ChartID(),resolved,PERIOD_CURRENT))
-      { FileDelete("PositionSizer\\signal_switch_draft.txt"); SignalRejected("MT5 could not switch the chart symbol.",source); return false; }
+      { FileDelete(NeoFilesFolder+"\\signal_switch_draft.txt"); SignalRejected("MT5 could not switch the chart symbol.",source); return false; }
     SetPositionSizerSignalStatus("Chart changing to "+resolved+". The signal will be reviewed again after the chart loads.");
     if(source=="Telegram") TelegramReply("Switching the chart to "+resolved+"...");
     return true;
@@ -129,7 +130,7 @@ string TelegramOrderName(const bool buy)
     return SuggestedOrderName(RecommendPositionSizerEntryType(signal,tick,SymbolInfoDouble(SymbolForTrading,SYMBOL_TRADE_TICK_SIZE),reason),buy);
 }
 
-string TelegramPanelSummary()
+string TelegramPanelSummary(const string note="")
 {
     bool buy=(sets.TradeDirection==Long);
     int count=(sets.TakeProfitLevel>0 ? MathMax(1,sets.TakeProfitsNumber) : 0);
@@ -138,18 +139,41 @@ string TelegramPanelSummary()
     // ArrayPositionSize holds the per-TP split the panel's Trade code will use.
     string warning=(count>1 ? TelegramDroppedTPWarning(CountPlaceableTPs(ArrayPositionSize,sets.TakeProfitsNumber,MinLot),
                                                        sets.TakeProfitsNumber) : "");
+    // A pending entry set on the panel that is very close to the live price.
+    MqlTick tick;
+    if(sets.EntryType==Pending && SymbolInfoTick(SymbolForTrading,tick))
+    {
+        string close=PendingEntryCloseWarning(buy,sets.EntryLevel,tick.bid,tick.ask,SymbolInfoDouble(SymbolForTrading,SYMBOL_POINT),
+                                              SymbolInfoInteger(SymbolForTrading,SYMBOL_TRADE_STOPS_LEVEL));
+        if(close!="") warning+=(warning=="" ? "" : "\n")+close;
+    }
+    if(note!="") warning+=(warning=="" ? "" : "\n")+note;
     return BuildTelegramTradeSummary(SymbolForTrading,buy,TelegramOrderName(buy),_Digits,sets.EntryLevel,sets.StopLossLevel,
                                      targets,count,sets.Risk,OutputRiskMoney,AccountCurrency,OutputPositionSize,LotStep_digits,
                                      TelegramTradingOn(),warning);
 }
 
 // Replies with the panel's current sizing, with Trade + Reset buttons (Telegram trading on) or Reset alone.
-void SendTelegramSummary()
+// note: an extra line, such as why a signal's pending entry was loaded as a market order.
+void SendTelegramSummary(const string note="")
 {
     if(!PositionSizerTelegramActive) return;
     string label1="",action1="",label2="",action2="";
     TelegramSummaryButtons(TelegramTradingOn(),label1,action1,label2,action2);
-    TelegramOffer(TelegramPanelSummary(),label1,action1,label2,action2,TelegramTradingOn());
+    TelegramOffer(TelegramPanelSummary(note),label1,action1,label2,action2,TelegramTradingOn());
+}
+
+// The order suggestion for a signal, from the live quote, the broker's stops level and the spread.
+// close_note is set when a very close pending entry was turned into a market order.
+PositionSizerSuggestedOrder NeoSuggestOrder(const PositionSizerSignal &signal,const MqlTick &tick,const double tick_size,
+                                            string &reason,string &close_note)
+{
+    string plain_reason="";
+    PositionSizerSuggestedOrder plain=RecommendPositionSizerEntryType(signal,tick,tick_size,plain_reason);
+    PositionSizerSuggestedOrder order=SuggestOrderWithCloseCheck(signal,tick,tick_size,SymbolInfoDouble(SymbolForTrading,SYMBOL_POINT),
+                                                                 SymbolInfoInteger(SymbolForTrading,SYMBOL_TRADE_STOPS_LEVEL),reason);
+    close_note=(order!=plain ? reason : "");
+    return order;
 }
 
 // Puts Entry, SL, TPs and the stop-limit price back to start-up values, as upstream's hard reset on a
@@ -223,26 +247,26 @@ bool ApplyPositionSizerSignalText(const string text,const string source)
        return false;
       }
     MqlTick tick; if(!SymbolInfoTick(SymbolForTrading,tick)) { SignalRejected("Could not read the live quote; no values were changed.",source); return false; }
-    double tick_size=SymbolInfoDouble(SymbolForTrading,SYMBOL_TRADE_TICK_SIZE); string reason="";
-    PositionSizerSuggestedOrder order=RecommendPositionSizerEntryType(signal,tick,tick_size,reason);
+    double tick_size=SymbolInfoDouble(SymbolForTrading,SYMBOL_TRADE_TICK_SIZE); string reason="", close_note="";
+    PositionSizerSuggestedOrder order=NeoSuggestOrder(signal,tick,tick_size,reason,close_note);
     if(chat_review)
       {
        LoadPositionSizerSignalLevels(signal,order);
        SetPositionSizerSignalStatus("Signal values loaded from Telegram. Trade from Telegram or with the panel's Trade button.");
-       SendTelegramSummary();
+       SendTelegramSummary(close_note);
        return true;
       }
     string review=BuildPositionSizerReview(signal,source,resolved,order,reason);
     if(MessageBox(review,"Neo Position Sizer — review",MB_YESNO|MB_ICONQUESTION)!=IDYES)
       { SetPositionSizerSignalStatus("Signal review cancelled. Existing settings were kept."); return false; }
-    MqlTick latest; string latest_reason="";
+    MqlTick latest; string latest_reason="", latest_note="";
     if(!SymbolInfoTick(SymbolForTrading,latest)) { SetPositionSizerSignalStatus("Live quote is no longer available. Review the signal again.",true); return false; }
-    PositionSizerSuggestedOrder latest_order=RecommendPositionSizerEntryType(signal,latest,tick_size,latest_reason);
+    PositionSizerSuggestedOrder latest_order=NeoSuggestOrder(signal,latest,tick_size,latest_reason,latest_note);
     if(latest_order!=order)
       { SetPositionSizerSignalStatus("The quote changed the suggested order type. Submit the signal again for a fresh review.",true); return false; }
     LoadPositionSizerSignalLevels(signal,order);
     SetPositionSizerSignalStatus("Signal values loaded from "+source+". Review the sizing results, then use the existing Trade button only when ready.");
-    if(source=="Telegram") SendTelegramSummary();
+    if(source=="Telegram") SendTelegramSummary(close_note);
     return true;
 }
 
@@ -268,7 +292,7 @@ void NeoTelegramInit()
             PositionSizerTelegramActive=true;
             PositionSizerTelegramOffset=LoadPositionSizerTelegramOffset();
             NextPositionSizerTelegramPoll=GetTickCount64()+2000;
-            TelegramIgnoredCount=0; TelegramIgnoredOldest=0;
+            TelegramIgnoredCount=0; TelegramIgnoredOldest=0; TelegramLastError="";
             SetPositionSizerSignalStatus("Telegram signals are on. Send a signal to your bot.");
         }
         if (!PositionSizerTelegramActive)
@@ -392,6 +416,19 @@ void TelegramHandleCallback(const TelegramUpdate &update)
     }
 }
 
+// The "hello" reply, from this chart and terminal. The account number is left out on purpose.
+string NeoHelloText()
+{
+    MqlTick tick; ZeroMemory(tick); SymbolInfoTick(SymbolForTrading,tick);
+    string timeframe=EnumToString((ENUM_TIMEFRAMES)Period()); StringReplace(timeframe,"PERIOD_","");
+    bool demo=(AccountInfoInteger(ACCOUNT_TRADE_MODE)!=ACCOUNT_TRADE_MODE_REAL);
+    bool algo=(TerminalInfoInteger(TERMINAL_TRADE_ALLOWED)!=0 && MQLInfoInteger(MQL_TRADE_ALLOWED)!=0);
+    string quote_time=(tick.time>0 ? TimeToString(tick.time,TIME_DATE|TIME_MINUTES)+" server time" : "none");
+    return BuildNeoHelloText(NEO_VERSION_NAME,AccountInfoString(ACCOUNT_COMPANY),AccountInfoString(ACCOUNT_SERVER),demo,
+                             SymbolForTrading,timeframe,(int)SymbolInfoInteger(SymbolForTrading,SYMBOL_DIGITS),tick.bid,tick.ask,
+                             SymbolInfoDouble(SymbolForTrading,SYMBOL_POINT),quote_time,TelegramTradingOn(),algo);
+}
+
 void TelegramHandleUpdate(const TelegramUpdate &update)
 {
     if(update.kind==TG_UPDATE_CALLBACK) { TelegramHandleCallback(update); return; }
@@ -401,6 +438,7 @@ void TelegramHandleUpdate(const TelegramUpdate &update)
     if(command==TG_CMD_RISK) { ExtDialog.SetRiskPercentFromTelegram(value); ExtDialog.RefreshValues(); SendTelegramSummary(); }
     else if(command==TG_CMD_LOTS) { ExtDialog.SetPositionSizeFromTelegram(value); ExtDialog.RefreshValues(); SendTelegramSummary(); }
     else if(command==TG_CMD_STATUS) { ExtDialog.RefreshValues(); SendTelegramSummary(); }
+    else if(command==TG_CMD_HELLO) TelegramReply(NeoHelloText());
     else if(!LooksLikeSignalAttempt(update.text)) TelegramReply(TelegramNotUnderstoodText()); // Chat sent by mistake.
     else ApplyPositionSizerSignalText(update.text,"Telegram");
 }
@@ -425,6 +463,11 @@ void PollPositionSizerTelegramIfDue()
         if (PollPositionSizerTelegram(PositionSizerTelegramToken,TelegramAllowedChatId,PositionSizerTelegramOffset,
                                       update,next_offset,telegram_error))
         {
+            if (TelegramConnectionRestored(TelegramLastError))
+            {
+                Print("Telegram connection restored.");
+                SetPositionSizerSignalStatus("Telegram signals are on. Send a signal to your bot.");
+            }
             if (update.kind==TG_UPDATE_TEXT && TelegramMessageIsStale(update.date,(long)TimeGMT(),TelegramMaxMessageAgeSeconds))
             {
                 // Sent while Neo was not reading Telegram: never act on it. Poll again at the next
@@ -445,10 +488,11 @@ void PollPositionSizerTelegramIfDue()
                 if (!SavePositionSizerTelegramOffset(next_offset,save_error)) Print("Could not persist Telegram position-sizer offset; restart may replay the last signal.");
             }
         }
-        else
+        else if (TelegramErrorIsNew(telegram_error,TelegramLastError))
         {
             Print("Telegram intake error: ",telegram_error);
             SetPositionSizerSignalStatus("Telegram: "+telegram_error,true);
+            Alert("Neo Position Sizer: Telegram cannot be read: "+telegram_error);
         }
     }
 }

@@ -12,7 +12,11 @@ Neo Position Sizer releases by CoreTrader. For changes in the upstream Position 
 
 ### Changed
 - With Telegram trading on, the sizing reply's buttons are **Trade** and **Reset** (Reset replaces Cancel). With trading off, the reply carries **Reset** alone. Confirm/Back and Switch chart/Cancel are unchanged.
-- Neo's folder and main file no longer contain spaces: `MQL5/Experts/NeoPositionSizer/NeoPositionSizer.mq5`, which compiles straight to `NeoPositionSizer.ex5`. After updating, remove the old `MQL5\Experts\Neo Position Sizer` folder and attach Neo to your charts again. Panel settings and the Telegram token in `MQL5\Files\PositionSizer` are kept.
+- Neo's folder and main file no longer contain spaces: `MQL5/Experts/NeoPositionSizer/NeoPositionSizer.mq5`, which compiles straight to `NeoPositionSizer.ex5`. After updating, remove the old `MQL5\Experts\Neo Position Sizer` folder and attach Neo to your charts again. Panel settings are kept.
+- `hello` (or `hi`, `ping`) in Telegram: Neo replies that it is on, with the broker, server and account type (demo or real), the chart's symbol and timeframe, the live Bid/Ask with the last quote time, and whether Telegram trading and MT5 Algo Trading are on.
+- A signal whose pending entry is very close to the price (closer than the broker's stops level, or within twice the spread) is suggested as a market order (Instant) instead, with a line saying why in the review and the Telegram summary. A pending entry set on the panel that is that close gets the same warning in the summary.
+- A Telegram connection problem (such as WebRequest not allowed or a rejected token) now shows one alert and one log line instead of a log line every few seconds, and the log says when the connection is restored.
+- Neo's own files moved from `MQL5\Files\PositionSizer` to `MQL5\Files\NeoPositionSizer`. Move `telegram_token.txt` there after updating; if it is still in the old folder, Neo's alert says to move it. The old folder can then be deleted.
 
 ## Neo 1.0 (based on Position Sizer 3.17)
 

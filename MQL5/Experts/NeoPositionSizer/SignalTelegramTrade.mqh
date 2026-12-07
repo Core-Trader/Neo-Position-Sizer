@@ -11,17 +11,31 @@ enum TelegramCommand
    TG_CMD_NONE,
    TG_CMD_RISK,
    TG_CMD_LOTS,
-   TG_CMD_STATUS
+   TG_CMD_STATUS,
+   TG_CMD_HELLO
   };
 
-// "risk 0.5", "lots 0,2" or "status", any case. Anything else is TG_CMD_NONE.
+// "risk 0.5", "lots 0,2", "status", or "hello"/"hi"/"ping" (trailing ! ? . allowed), any case.
+// Anything else is TG_CMD_NONE.
 TelegramCommand ParseTelegramCommand(const string text,double &value)
   {
    value=0;
    string words[]; int count=StringSplit(NormalizePositionSizerSignalText(text),' ',words);
    if(count<1 || count>2) return TG_CMD_NONE;
    string word=words[0]; StringToLower(word);
-   if(count==1) return (word=="status" ? TG_CMD_STATUS : TG_CMD_NONE);
+   if(count==1)
+     {
+      if(word=="status") return TG_CMD_STATUS;
+      string greeting=word;
+      while(StringLen(greeting)>0)
+        {
+         ushort last=StringGetCharacter(greeting,StringLen(greeting)-1);
+         if(last!='!' && last!='?' && last!='.') break;
+         greeting=StringSubstr(greeting,0,StringLen(greeting)-1);
+        }
+      if(greeting=="hello" || greeting=="hi" || greeting=="ping") return TG_CMD_HELLO;
+      return TG_CMD_NONE;
+     }
    string number=words[1]; StringReplace(number,",",".");
    if(!SignalInputNumber(number,value)) { value=0; return TG_CMD_NONE; }
    if(word=="risk") return TG_CMD_RISK;
@@ -46,6 +60,22 @@ void TelegramSummaryButtons(const bool trading_on,string &label1,string &action1
    else           { label1="Reset"; action1="reset"; label2="";      action2=""; }
   }
 
+// Reply to "hello": Neo is on, where it is attached, the live price and the trading switches.
+string BuildNeoHelloText(const string version,const string broker,const string server,const bool demo,
+                         const string symbol,const string timeframe,const int digits,const double bid,const double ask,
+                         const double point,const string quote_time,const bool telegram_trading,const bool algo_trading)
+  {
+   int spread=(point>0 ? (int)MathRound((ask-bid)/point) : 0);
+   string text="Neo Position Sizer "+version+" is on.\n";
+   text+="Broker: "+broker+" ("+server+"), "+(demo ? "demo" : "real")+" account\n";
+   text+="Chart: "+symbol+" "+timeframe+"\n";
+   text+=StringFormat("Price: Bid %s / Ask %s (spread %d points), last quote %s\n",
+                      DoubleToString(bid,digits),DoubleToString(ask,digits),spread,quote_time);
+   text+="Telegram trading: "+(telegram_trading ? "on" : "off")+"\n";
+   text+="Algo Trading in MT5: "+(algo_trading ? "on" : "off");
+   return text;
+  }
+
 string TelegramResetDoneText()
   {
    return "Panel reset to start-up values. Orders and positions were not touched.";
@@ -54,7 +84,7 @@ string TelegramResetDoneText()
 string TelegramNotUnderstoodText()
   {
    return "Not a signal or command. Send a signal such as BUY USDJPY @ 159.153 | SL: 157.916 | TP: 159.330, "
-          "or risk 0.5, lots 0.2 or status.";
+          "or risk 0.5, lots 0.2, status or hello.";
   }
 
 string TelegramJsonEscape(const string text)

@@ -5,18 +5,32 @@
 
 #include "SignalTelegramTrade.mqh"
 
-string TelegramTokenPath="PositionSizer\\telegram_token.txt";
-string TelegramOffsetPath="PositionSizer\\telegram_offset.txt";
+// Neo's own files live in MQL5\Files\NeoPositionSizer (upstream keeps its settings in PS_Settings).
+string NeoFilesFolder="NeoPositionSizer";
+string TelegramTokenPath=NeoFilesFolder+"\\telegram_token.txt";
+string TelegramOffsetPath=NeoFilesFolder+"\\telegram_offset.txt";
+string TelegramOldTokenPath="PositionSizer\\telegram_token.txt"; // Where Neo 1.0 read the token.
+
+string TelegramTokenMoveText(const string old_full_path,const string new_folder)
+  {
+   return "Move telegram_token.txt from "+old_full_path+" to "+new_folder+" (Neo's files moved to the NeoPositionSizer folder).";
+  }
 
 bool ReadPositionSizerTelegramToken(string &token,string &error)
   {
    token=""; error="";
-   FolderCreate("PositionSizer"); // So the user only has to add the file.
-   string full_path=TerminalInfoString(TERMINAL_DATA_PATH)+"\\MQL5\\Files\\"+TelegramTokenPath;
+   FolderCreate(NeoFilesFolder); // So the user only has to add the file.
+   string files=TerminalInfoString(TERMINAL_DATA_PATH)+"\\MQL5\\Files\\";
+   string full_path=files+TelegramTokenPath;
    if(FileIsExist(TelegramTokenPath+".txt"))
      { error="Rename telegram_token.txt.txt to telegram_token.txt (Windows hid the .txt extension) in "+full_path; return false; }
    int handle=FileOpen(TelegramTokenPath,FILE_READ|FILE_TXT|FILE_ANSI);
-   if(handle==INVALID_HANDLE) { error="Save your bot token in "+full_path; return false; }
+   if(handle==INVALID_HANDLE)
+     {
+      if(FileIsExist(TelegramOldTokenPath)) error=TelegramTokenMoveText(files+TelegramOldTokenPath,files+NeoFilesFolder);
+      else error="Save your bot token in "+full_path;
+      return false;
+     }
    token=FileReadString(handle); FileClose(handle); StringTrimLeft(token); StringTrimRight(token);
    if(token=="") { error="The local Telegram token file is empty."; return false; }
    return true;
@@ -237,6 +251,23 @@ bool ParseTelegramUpdate(const string json,const long allowed_chat,TelegramUpdat
       JsonObjectMemberInteger(record,message_object,"\"date\"",update.date);
       JsonIntegerAfter(record,"\"message_id\"",message_pos,pos,update.message_id);
      }
+   return true;
+  }
+
+// A poll error is reported only when it differs from the last one reported, so a lasting
+// problem gives one alert instead of a log line every few seconds.
+bool TelegramErrorIsNew(const string error,string &last_error)
+  {
+   if(error==last_error) return false;
+   last_error=error;
+   return true;
+  }
+
+// True once after an error, when a poll succeeds again.
+bool TelegramConnectionRestored(string &last_error)
+  {
+   if(last_error=="") return false;
+   last_error="";
    return true;
   }
 

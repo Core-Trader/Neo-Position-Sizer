@@ -128,8 +128,55 @@ void OnStart()
    Check(StringFind(TelegramTradeResultText(bt,bv,none_t,none_v,"USDJPY",2),"No order was placed")==0,"nothing placed reported");
    // Review fix 4: the chart-switch draft keeps both the source and the signal.
    string draft_source="";
-   Check(WriteSignalDraft("PositionSizer\\test_draft.txt","Telegram",example) &&
-         ReadSignalDraft("PositionSizer\\test_draft.txt",draft_source)==example && draft_source=="Telegram","draft round trip");
+   Check(WriteSignalDraft(NeoFilesFolder+"\\test_draft.txt","Telegram",example) &&
+         ReadSignalDraft(NeoFilesFolder+"\\test_draft.txt",draft_source)==example && draft_source=="Telegram","draft round trip");
+   FileDelete(NeoFilesFolder+"\\test_draft.txt");
+   // A repeating Telegram error is reported once, and recovery once.
+   string last_error="";
+   Check(TelegramErrorIsNew("allow WebRequest",last_error) && last_error=="allow WebRequest","first error is reported");
+   Check(!TelegramErrorIsNew("allow WebRequest",last_error),"the same error is not reported again");
+   Check(TelegramErrorIsNew("token rejected",last_error),"a different error is reported");
+   Check(TelegramConnectionRestored(last_error) && last_error=="","recovery is reported once and clears the error");
+   Check(!TelegramConnectionRestored(last_error),"no recovery message without an earlier error");
+   // A pending entry very close to the price is warned about and a market order is suggested instead.
+   string near_stops=PendingEntryCloseWarning(true,159.157,159.150,159.152,0.001,10);
+   Check(StringFind(near_stops,"5 points")>=0 && StringFind(near_stops,"at least 10 points")>=0 &&
+         StringFind(near_stops,"rejected")>=0,"pending entry inside the broker's stops level is flagged as rejected");
+   Check(StringFind(near_stops,"market order (Instant) is suggested instead")>=0,"close entry suggests a market order");
+   Check(PendingEntryCloseWarning(true,159.202,159.150,159.152,0.001,10)=="","pending entry beyond the stops level has no warning");
+   string near_spread=PendingEntryCloseWarning(false,159.147,159.150,159.152,0.001,0);
+   Check(StringFind(near_spread,"3 points")>=0 && StringFind(near_spread,"almost immediately")>=0 &&
+         StringFind(near_spread,"market order (Instant) is suggested instead")>=0,"pending entry within two spreads may trigger at once");
+   Check(PendingEntryCloseWarning(false,159.100,159.150,159.152,0.001,0)=="","far pending entry has no warning");
+   MqlTick close_tick; ZeroMemory(close_tick); close_tick.bid=159.150; close_tick.ask=159.152;
+   PositionSizerSignal close_signal; ZeroMemory(close_signal); close_signal.buy=true; close_signal.entry=159.157;
+   string close_reason="";
+   Check(SuggestOrderWithCloseCheck(close_signal,close_tick,0.001,0.001,10,close_reason)==SIGNAL_ORDER_INSTANT &&
+         StringFind(close_reason,"suggested instead")>=0,"close BUY Stop entry becomes a market order with the reason");
+   close_signal.entry=159.202;
+   Check(SuggestOrderWithCloseCheck(close_signal,close_tick,0.001,0.001,10,close_reason)==SIGNAL_ORDER_STOP &&
+         StringFind(close_reason,"Buy Stop")>=0,"far BUY Stop entry stays a Buy Stop");
+   // "hello", "hi" or "ping" asks Neo whether it is on and where it is attached.
+   double hv=0;
+   Check(ParseTelegramCommand("hello",hv)==TG_CMD_HELLO && ParseTelegramCommand("Hi",hv)==TG_CMD_HELLO &&
+         ParseTelegramCommand("PING",hv)==TG_CMD_HELLO && ParseTelegramCommand("hello!",hv)==TG_CMD_HELLO,"hello, hi and ping are commands");
+   Check(ParseTelegramCommand("hello there",hv)==TG_CMD_NONE,"longer greetings are not commands");
+   string hello=BuildNeoHelloText("1.0","OANDA TMS","OANDATMS-MT5",true,"USDJPY.pro","H4",3,159.150,159.152,0.001,
+                                  "2026.12.07 07:10",false,true);
+   Check(StringFind(hello,"Neo Position Sizer 1.0 is on.")==0,"hello reply says Neo is on");
+   Check(StringFind(hello,"Broker: OANDA TMS (OANDATMS-MT5), demo account")>0,"hello reply names broker, server and account type");
+   Check(StringFind(hello,"Chart: USDJPY.pro H4")>0,"hello reply names the chart");
+   Check(StringFind(hello,"Price: Bid 159.150 / Ask 159.152 (spread 2 points), last quote 2026.12.07 07:10")>0,"hello reply gives the live price");
+   Check(StringFind(hello,"Telegram trading: off")>0 && StringFind(hello,"Algo Trading in MT5: on")>0,"hello reply gives trading switches");
+   Check(StringFind(BuildNeoHelloText("1.0","X","Y",false,"EURUSD","M15",5,1.1,1.1001,0.00001,"t",true,false),"real account")>0,
+         "hello reply marks a real account");
+   // Neo's own files live in MQL5\Files\NeoPositionSizer.
+   Check(NeoFilesFolder=="NeoPositionSizer","Neo files folder name");
+   Check(TelegramTokenPath=="NeoPositionSizer\\telegram_token.txt" && TelegramOffsetPath=="NeoPositionSizer\\telegram_offset.txt",
+         "token and offset files are in the Neo folder");
+   string move=TelegramTokenMoveText("C:\\Data\\MQL5\\Files\\PositionSizer\\telegram_token.txt","C:\\Data\\MQL5\\Files\\NeoPositionSizer");
+   Check(StringFind(move,"Move telegram_token.txt")==0 && StringFind(move,"\\PositionSizer\\telegram_token.txt")>0 &&
+         StringFind(move,"\\NeoPositionSizer")>0,"token in the old folder gets a move message naming both folders");
    // The user manual's "Signal format" examples.
    Check(ParsePositionSizerSignal("sell EURUSD@1.0850 | sl: 1.0900 | tp: 1.0800",signal,error) && !signal.buy && signal.target_count==1,
          "manual: lowercase sell without spaces around @");

@@ -72,7 +72,7 @@ On the dashboard’s **Main** tab:
    ```
 
 2. Select **Paste signal** to expand the signal area.
-3. Select **Paste from clipboard**. Neo checks the prices and symbol, then suggests an order type using the current quote.
+3. Select **Paste from clipboard**. Neo checks the prices and symbol, then suggests an order type using the current quote (see [Order type suggestion](#order-type-suggestion)).
 4. Read the review window. Select **Yes** to load the signal or **No** to leave the existing fields unchanged.
 5. If the broker’s symbol name is different, such as `USDJPY.pro`, Neo uses it only when the match is unique. If the signal symbol does not match the chart, Neo names both symbols and asks whether to switch the chart. If you accept, wait for the chart to change; Neo will review the signal again.
 6. Check the Entry, Stop Loss, Take Profit fields and sizing results. Use the existing **Trade** button only if you separately decide to place the trade.
@@ -81,6 +81,16 @@ If the symbol is missing or matches multiple broker symbols, Neo rejects it with
 
 Select **Hide signal** to collapse the paste area.
 
+### Order type suggestion
+
+Neo compares the signal's entry with the live price (Ask for BUY, Bid for SELL):
+
+- Within one price step of it: **Instant** (market order).
+- BUY above Ask: **Buy Stop**; BUY below Ask: **Buy Limit**. SELL above Bid: **Sell Limit**; SELL below Bid: **Sell Stop**.
+- **Very close to the price:** if a pending entry is closer than the broker's minimum distance for pending orders (the order would be rejected), or within twice the current spread (it would trigger almost at once), Neo suggests **Instant** instead and says why, for example "Entry is only 3 points from the price (spread 2), so a pending order may trigger almost immediately. A market order (Instant) is suggested instead." The same line appears in the Telegram summary.
+
+A market order fills at the live price, not the signal's entry, and does not wait for the signal's condition (for example a breakout above a Buy Stop). The position size is recalculated for the new stop-loss distance, so the risk stays as set. If you prefer the pending order, select **No** in the review, or with Telegram trading on, change the order type on the panel before tapping **Trade**. When the market is closed, the spread is often wide, so more entries count as close; review signals again once it opens.
+
 ## Receive signals from Telegram (optional)
 
 Telegram intake is off by default. Signals from Telegram go through the same symbol checks, order suggestion, review, and field-loading flow as pasted signals.
@@ -88,7 +98,7 @@ Telegram intake is off by default. Signals from Telegram go through the same sym
 1. **Create a bot** and copy its token (see [Create your Telegram bot](#create-your-telegram-bot)).
 2. **Find your chat ID** (see [Find your chat ID](#find-your-chat-id)).
 3. **Allow Telegram in MT5.** Select **Tools → Options → Expert Advisors**, tick **Allow WebRequest for listed URL**, and add `https://api.telegram.org`.
-4. **Save the token.** In MT5, select **File → Open Data Folder**, then open `MQL5\Files\PositionSizer` (Neo creates this folder the first time it runs). Create `telegram_token.txt` there containing only the token on one line, without the word `bot`. If Windows hides file extensions, make sure the file is not saved as `telegram_token.txt.txt`. Keep this file private and out of GitHub.
+4. **Save the token.** In MT5, select **File → Open Data Folder**, then open `MQL5\Files\NeoPositionSizer` (Neo creates this folder the first time it runs with Telegram on). This is not the EA's own `MQL5\Experts\NeoPositionSizer` folder: MT5 only lets Neo read files under `MQL5\Files`. Create `telegram_token.txt` there containing only the token on one line, without the word `bot`. If Windows hides file extensions, make sure the file is not saved as `telegram_token.txt.txt`. Keep this file private and out of GitHub.
 5. **Turn it on.** Press **F7** on the chart and open **Inputs**. The Telegram options are at the end, under **Neo Position Sizer: Telegram signals**. Set `EnableTelegramSignals` to `true`, `TelegramAllowedChatId` to your chat ID, and keep `TelegramPollSeconds` at 3 (2 to 10 is allowed) and `TelegramMaxMessageAgeSeconds` at 120 (see [Old and mistaken messages](#old-and-mistaken-messages)). Select **OK**.
 6. **Send a signal** to your bot in the private chat. Within a few seconds, Neo opens the review window (or, with Telegram trading on, replies with the sizing and buttons).
 
@@ -162,6 +172,18 @@ You can reply to change it. Neo updates the panel exactly as if you typed into i
 - `risk 0.5` sets the risk to 0.5%.
 - `lots 0.2` sets the position size to 0.2 lots.
 - `status` sends the current sizing again.
+- `hello` (or `hi`, `ping`) checks that Neo is on and where it is attached. It changes nothing. The account number is left out on purpose. For example:
+
+  ```text
+  Neo Position Sizer 1.0 is on.
+  Broker: OANDA TMS (OANDATMS-MT5), demo account
+  Chart: USDJPY.pro H4
+  Price: Bid 159.150 / Ask 159.152 (spread 2 points), last quote 2026.12.07 07:10 server time
+  Telegram trading: off
+  Algo Trading in MT5: on
+  ```
+
+  No reply means Neo is not reading Telegram (terminal closed, PC asleep, EA removed, or Telegram off). When the market is closed, the price is the last quote; check its time. A `hello` sent while Neo was off is ignored like any old message, so it never answers late.
 
 Each sizing reply carries a **Reset** button (next to **Trade** when Telegram trading is on). **Reset** puts Entry, Stop Loss, the Take Profits and the stop-limit price back to the values Neo starts with, as if it had just been attached. Neo then replies "Panel reset to start-up values. Orders and positions were not touched." It does not change your inputs (chat ID and the other Telegram settings), the token file, the risk, or any other panel setting, and it never closes or changes orders or positions.
 

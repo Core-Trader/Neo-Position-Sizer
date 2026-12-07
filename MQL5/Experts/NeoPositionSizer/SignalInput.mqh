@@ -141,6 +141,39 @@ PositionSizerSuggestedOrder RecommendPositionSizerEntryType(const PositionSizerS
    reason="SELL entry is below Bid, so a Sell Stop is suggested."; return SIGNAL_ORDER_STOP;
   }
 
+// "" when a pending entry is far enough from the executable quote (Ask for BUY, Bid for SELL).
+// Closer than the broker's stops level, the order would be rejected; within two spreads, it may
+// trigger almost at once. Either way a market order is suggested instead.
+string PendingEntryCloseWarning(const bool buy,const double entry,const double bid,const double ask,
+                                const double point,const long stops_level)
+  {
+   double quote=(buy ? ask : bid);
+   if(point<=0 || quote<=0 || bid<=0 || ask<=0 || entry<=0) return "";
+   int distance=(int)MathRound(MathAbs(entry-quote)/point);
+   int spread=(int)MathRound((ask-bid)/point);
+   string suggestion=" A market order (Instant) is suggested instead.";
+   if(stops_level>0 && distance<stops_level)
+      return StringFormat("Entry is %d points from the price, but this broker needs at least %d points for a pending order, so it would be rejected.",
+                          distance,(int)stops_level)+suggestion;
+   if(spread>0 && distance<=2*spread)
+      return StringFormat("Entry is only %d points from the price (spread %d), so a pending order may trigger almost immediately.",
+                          distance,spread)+suggestion;
+   return "";
+  }
+
+// The order suggestion, with a pending entry that is very close to the price turned into a market order.
+PositionSizerSuggestedOrder SuggestOrderWithCloseCheck(const PositionSizerSignal &signal,const MqlTick &tick,
+                                                       const double tick_size,const double point,const long stops_level,
+                                                       string &reason)
+  {
+   PositionSizerSuggestedOrder order=RecommendPositionSizerEntryType(signal,tick,tick_size,reason);
+   if(order==SIGNAL_ORDER_INSTANT) return order;
+   string warning=PendingEntryCloseWarning(signal.buy,signal.entry,tick.bid,tick.ask,point,stops_level);
+   if(warning=="") return order;
+   reason=warning;
+   return SIGNAL_ORDER_INSTANT;
+  }
+
 // The chart-switch draft: the source on line 1, the signal on the following lines. FILE_TXT splits
 // lines at "\r\n", so both are written that way and the signal's own line breaks survive.
 bool WriteSignalDraft(const string path,const string source,const string text)
