@@ -26,3 +26,30 @@ For each terminal:
 3. On the OANDA demo terminal only, also copy `MQL5/Scripts/PositionSizer*Tests.mq5` to `<data folder>\MQL5\Scripts` and compile them the same way.
 
 The Telegram token file belongs in the OANDA data folder: `<data folder>\MQL5\Files\NeoPositionSizer\telegram_token.txt` (not the EA's own `MQL5\Experts\NeoPositionSizer` folder) (see the [user manual](user-manual.md#receive-signals-from-telegram-optional)). Never put it in the other terminals or in this repository.
+
+## Run the panel self-test
+
+`NeoSelfTest.mq5` runs only in the Strategy Tester, so any of the four terminals can run it. Compile it like `NeoPositionSizer.mq5` (step 2 above), then either:
+
+- **In the terminal:** open the Strategy Tester, choose **NeoPositionSizer\NeoSelfTest**, any symbol, timeframe and a few days, and start. The Journal shows `NEO_SELF_TEST passed=25 failed=0`.
+- **From the command line**, with the terminal closed: save this as `selftest.ini` (UTF-16), then start the terminal with it. The terminal runs the test and closes; the result is in `<data folder>\Tester\logs\<date>.log`.
+
+  ```ini
+  [Tester]
+  Expert=NeoPositionSizer\NeoSelfTest.ex5
+  Symbol=EURUSD
+  Period=H1
+  Model=2
+  FromDate=2026.11.02
+  ToDate=2026.11.06
+  Deposit=10000
+  Leverage=1:100
+  Visual=0
+  ShutdownTerminal=1
+  ```
+
+  ```powershell
+  & "<installation>\terminal64.exe" /config:"<path>\selftest.ini"
+  ```
+
+  Use a symbol the terminal has history for, and dates that history covers.

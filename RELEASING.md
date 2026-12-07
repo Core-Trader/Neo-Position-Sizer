@@ -20,8 +20,8 @@ The same rule applies to Neo's own folders and files in the repository: no space
    - `NEO_VERSION_NAME` (`1.0`, `1.0.1`, …);
    - the version in `#property description`.
 2. Add the release to `CHANGELOG.md`, and update the version in `README.md`.
-3. Compile `NeoPositionSizer.mq5` and both test scripts with 0 errors and 0 warnings. Run both test scripts on a chart and check that the Experts log shows `failed=0`.
-4. Test on a demo account: paste a signal, send one through Telegram, and try `risk 0.5`, **Trade** and **Cancel**.
+3. Compile `NeoPositionSizer.mq5`, `NeoSelfTest.mq5` and both test scripts with 0 errors and 0 warnings. Run both test scripts on a chart and check that the Experts log shows `failed=0`. Run `NeoSelfTest` in the Strategy Tester and check that the Journal shows `NEO_SELF_TEST ... failed=0`, and run `pwsh tools/Test-NeoHooks.ps1`.
+4. Test on a demo account: paste a signal, send one through Telegram, and try `risk 0.5`, **Trade** and **Reset**.
 5. Merge to `master` through a pull request.
 6. Take the compiled `NeoPositionSizer.ex5` from your terminal's `MQL5\Experts\NeoPositionSizer` folder. It already has the right name. Build it from exactly the `master` commit you are tagging.
 7. Create the release:

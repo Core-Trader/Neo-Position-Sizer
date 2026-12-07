@@ -2,6 +2,16 @@
 
 Neo Position Sizer releases by CoreTrader. For changes in the upstream Position Sizer, see [EarnForex/PositionSizer](https://github.com/EarnForex/PositionSizer).
 
+## Unreleased
+
+### Added
+- `tools/Update-Upstream.ps1` moves Neo onto a new EarnForex Position Sizer release in one step. It merges the release, carries every Neo hook over with a three-way merge, updates the upstream version Neo names, checks every hook, and commits only if all of that is clean. `-DryRun` previews it. `tools/neo-hooks.psd1` lists the hooks, and `tools/Test-NeoHooks.ps1` checks them.
+- Panel self-test `NeoSelfTest.mq5` for the Strategy Tester. It loads a signal into the real panel and checks the levels, chart lines, order type, position size and its split across TPs, the Telegram summary, the `risk` and `lots` commands, **Reset** and `hello`. It places no trades.
+- **Neo checks** workflow: checks the hooks and the update tools on every pull request. **Upstream watch** workflow: fails daily while a newer EarnForex release is out.
+
+### Changed
+- Neo's hooks in upstream files are grouped so upstream releases merge without conflicts: one block after `#define VERSION` in `NeoPositionSizer.mq5` (the new `NeoSignals.mqh` holds the signal includes), and one block in the panel class in `Position Sizer.mqh`. Neo behaves the same.
+
 ## Neo 1.1 (2026-12-07)
 
 ### Added
