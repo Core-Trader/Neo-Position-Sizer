@@ -6,6 +6,14 @@
 // characters, which is shorter than a complete signal, so the dashboard reads
 // the clipboard directly instead. Requires "Allow DLL imports" for this EA.
 
+#ifdef NEO_SELF_TEST
+// The Strategy Tester does not load DLLs, and the self-test does not use the clipboard.
+bool ReadPositionSizerClipboardText(string &text,string &error)
+  {
+   text=""; error="The clipboard is not available in the self-test.";
+   return false;
+  }
+#else
 #import "user32.dll"
 int  IsClipboardFormatAvailable(uint format);
 int  OpenClipboard(long window);
@@ -48,5 +56,6 @@ bool ReadPositionSizerClipboardText(string &text,string &error)
    if(text=="") { error="The clipboard text is empty. Copy the signal, then try again."; return false; }
    return true;
   }
+#endif
 
 #endif
