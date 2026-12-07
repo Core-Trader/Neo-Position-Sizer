@@ -175,7 +175,7 @@ You can reply to change it. Neo updates the panel exactly as if you typed into i
 - `hello` (or `hi`, `ping`) checks that Neo is on and where it is attached. It changes nothing. The account number is left out on purpose. For example:
 
   ```text
-  Neo Position Sizer 1.0 is on.
+  Neo Position Sizer 1.1 is on.
   Broker: OANDA TMS (OANDATMS-MT5), demo account
   Chart: USDJPY.pro H4
   Price: Bid 159.150 / Ask 159.152 (spread 2 points), last quote 2026.12.07 07:10 server time
