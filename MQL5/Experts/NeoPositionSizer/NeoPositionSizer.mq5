@@ -8,8 +8,8 @@
 #property copyright "EarnForex.com"
 #property link      "https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/"
 #property icon      "EF-Icon-64x64px.ico"
-#define VERSION "1.00" // MT5 needs a numeric version; Neo 1.0.
-#define NEO_VERSION_NAME "1.0" // Neo's own version, shown in the panel caption.
+#define VERSION "1.10" // MT5 needs a numeric version; Neo 1.1.
+#define NEO_VERSION_NAME "1.1" // Neo's own version, shown in the panel caption.
 #define UPSTREAM_POSITION_SIZER_VERSION "3.17" // EarnForex Position Sizer release this CoreTrader fork is based on.
 #property version VERSION
 
@@ -23,7 +23,7 @@
 //#include "Translations\Spanish.mqh"
 //#include "Translations\Ukrainian.mqh"
 
-#property description "Neo Position Sizer 1.0 by CoreTrader, based on EarnForex Position Sizer 3.17.\r\n"
+#property description "Neo Position Sizer 1.1 by CoreTrader, based on EarnForex Position Sizer 3.17.\r\n"
 #property description DESCRIPTION_LINE_1
 #property description DESCRIPTION_LINE_2
 #property description DESCRIPTION_LINE_3

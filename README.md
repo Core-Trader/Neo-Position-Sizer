@@ -2,7 +2,7 @@
 [![#MadeInPortugal](README%20Images/StandWithPortugal.svg)](https://commons.wikimedia.org/wiki/File:Flag_of_Portugal.svg)
 # Neo Position Sizer
 
-**Neo Position Sizer is a CoreTrader fork of the [Position Sizer](https://github.com/EarnForex/PositionSizer) expert advisor by [EarnForex.com](https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/).** The current release, **Neo 1.0**, is based on Position Sizer **3.17** for MetaTrader 5 and adds trade-signal intake from the clipboard and Telegram, plus optional trading from Telegram.
+**Neo Position Sizer is a CoreTrader fork of the [Position Sizer](https://github.com/EarnForex/PositionSizer) expert advisor by [EarnForex.com](https://www.earnforex.com/metatrader-expert-advisors/Position-Sizer/).** The current release, **Neo 1.1**, is based on Position Sizer **3.17** for MetaTrader 5 and adds trade-signal intake from the clipboard and Telegram, plus optional trading from Telegram.
 
 This is an independent fork. It is not affiliated with or supported by EarnForex. Please report Neo issues [here](https://github.com/Core-Trader/Neo-Position-Sizer/issues), not to the upstream project.
 
