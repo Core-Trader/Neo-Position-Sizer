@@ -32,9 +32,6 @@ private:
     CButton          AdditionalTPButtonsIncrease[], AdditionalTPButtonsDecrease[];
     // Store ordered and named panel objects arranged by tabs.
     CPanelList       *MainTabList, *RiskTabList, *MarginTabList, *SwapsTabList, *TradingTabList, *PersistentList, *CostsPanelList; // PersisntentList can be potentially used for Strategy Tester event tracking in the future. CostsPanelList - the Costs side panel.
-    CButton          m_BtnSignalToggle, m_BtnSignalClipboard;
-    CLabel           m_LblSignalStatus;
-    bool             SignalPanelExpanded;
     CChartObjectButton OutsideCloseButtonsSwitchButton; // Switches chart corner for close buttons output.
     ENUM_BASE_CORNER OutsideCloseButtonsCorner;
     
@@ -85,6 +82,10 @@ public:
     virtual void     DummyObjectSelect(string dummy_name);
     virtual bool     IsMinimized() {return m_minimized;}
     string           PanelId() {return m_name;} // For Strategy Tester support.
+    // Neo Position Sizer by CoreTrader: signal controls on the Main tab, kept in one block for upstream merges.
+    CButton          m_BtnSignalToggle, m_BtnSignalClipboard;
+    CLabel           m_LblSignalStatus;
+    bool             SignalPanelExpanded;
     void             SetSignalStatus(const string message,const bool error=false)
     {
         m_LblSignalStatus.Text(message);
