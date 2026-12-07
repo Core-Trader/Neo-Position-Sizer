@@ -166,5 +166,53 @@ if ($haveTags) {
     Write-Output "SKIP real upstream round trip (fetch the upstream tags 3.16d and 3.17 to run it)"
 }
 
+# --- Update-Upstream.ps1 end to end, in a scratch clone, against a made-up upstream release 9.99 ---
+if ($haveTags) {
+    $clone = New-TestDir
+    git clone -q --no-hardlinks $repo $clone 2>&1 | Out-Null
+    git -C $clone config user.name CoreTrader; git -C $clone config user.email 333476105+Core-Trader@users.noreply.github.com
+    $ident = @('-c', 'user.name=CoreTrader', '-c', 'user.email=333476105+Core-Trader@users.noreply.github.com')
+    git -C $clone fetch -q $repo 'refs/tags/3.17:refs/tags/3.17' 2>&1 | Out-Null
+    git -C $clone switch -q -c test-current (git -C $repo rev-parse HEAD) 2>&1 | Out-Null
+    # Bring the working tools into the clone, as committed files, so the script under test is today's.
+    Copy-Item -Recurse -Force (Join-Path $repo 'tools\*') (Join-Path $clone 'tools')
+    git -C $clone add -A tools; git -C $clone @ident commit -q -m 'tools under test' 2>&1 | Out-Null
+    # Upstream 9.99: VERSION bump, a new line in the class near Neo's block, a new file.
+    $lastUpstream = (git -C $repo log -1 --format=%H HEAD -- 'MQL5/Experts/Position Sizer')
+    git -C $clone switch -q -c fake-upstream $lastUpstream 2>&1 | Out-Null
+    $up = Join-Path $clone 'MQL5\Experts\Position Sizer'
+    $mq5 = [IO.File]::ReadAllText((Join-Path $up 'Position Sizer.mq5')) -replace '#define VERSION "3.17"', '#define VERSION "9.99"'
+    $mq5 = $mq5 -replace '(?m)^(#include "TesterSupport.mqh")', "`$1`r`n#include `"NewUpstreamFeature.mqh`""
+    [IO.File]::WriteAllText((Join-Path $up 'Position Sizer.mq5'), $mq5, $utf8)
+    $mqh = [IO.File]::ReadAllText((Join-Path $up 'Position Sizer.mqh')) -replace '(?m)^(\s*virtual void\s+EmulateMinMaxClick\(\);)', "`$1`r`n    void             NewUpstreamMethod();"
+    [IO.File]::WriteAllText((Join-Path $up 'Position Sizer.mqh'), $mqh, $utf8)
+    Put $up 'NewUpstreamFeature.mqh' (Lines @('// new upstream file'))
+    git -C $clone add -A; git -C $clone @ident commit -q -m 'upstream 9.99' 2>&1 | Out-Null
+    git -C $clone tag 9.99
+    git -C $clone switch -q test-current 2>&1 | Out-Null
+
+    $out = & pwsh -NoProfile -File (Join-Path $clone 'tools\Update-Upstream.ps1') -Tag 9.99 -NoFetch -DryRun 2>&1 | Out-String
+    Check ($LASTEXITCODE -eq 0 -and $out -match 'Dry run' -and (git -C $clone status --porcelain).Count -eq 0) 'dry run reports and changes nothing'
+
+    $out = & pwsh -NoProfile -File (Join-Path $clone 'tools\Update-Upstream.ps1') -Tag 9.99 -NoFetch 2>&1 | Out-String
+    Write-Output ($out.Trim() -split "`n" | ForEach-Object { "  | $_" })
+    Check ($LASTEXITCODE -eq 0) 'update to 9.99 finishes without conflicts'
+    $neoDir = Join-Path $clone 'MQL5\Experts\NeoPositionSizer'
+    $main = [IO.File]::ReadAllText((Join-Path $neoDir 'NeoPositionSizer.mq5'))
+    Check ($main.Contains('#include "NewUpstreamFeature.mqh"') -and $main.Contains('#include "NeoSignals.mqh"')) 'upstream include and Neo include are both there'
+    Check ($main.Contains('#define UPSTREAM_POSITION_SIZER_VERSION "9.99"') -and $main -match '#define VERSION "1\.\d+"' -and -not $main.Contains('#define VERSION "9.99"')) 'Neo keeps its own VERSION and names upstream 9.99'
+    Check ([IO.File]::ReadAllText((Join-Path $neoDir 'Position Sizer.mqh')).Contains('NewUpstreamMethod();')) 'upstream class change is applied'
+    Check (Test-Path (Join-Path $neoDir 'NewUpstreamFeature.mqh')) 'new upstream file is copied into the Neo folder'
+    git -C $clone diff --quiet test-current HEAD -- 'MQL5/Experts/NeoPositionSizer/Translations'
+    Check ($LASTEXITCODE -eq 0) 'files upstream did not change are left exactly as they were'
+    Check ([IO.File]::ReadAllText((Join-Path $clone 'NOTICE')).Contains('version 9.99')) 'NOTICE names upstream 9.99'
+    Check ((git -C $clone rev-parse --abbrev-ref HEAD) -eq 'upstream-9.99' -and (git -C $clone status --porcelain).Count -eq 0) 'work is committed on branch upstream-9.99'
+    Check ((git -C $clone log -1 --format=%P).Split(' ').Count -eq 2) 'the commit is a merge of upstream 9.99'
+
+    $out = & pwsh -NoProfile -File (Join-Path $clone 'tools\Update-Upstream.ps1') -Tag 9.99 -NoFetch 2>&1 | Out-String
+    Check ($LASTEXITCODE -eq 0 -and $out -match 'already') 'running it again says Neo is already on 9.99'
+    Remove-Item -Recurse -Force $clone -ErrorAction SilentlyContinue
+}
+
 Write-Output "NEO_UPSTREAM_TESTS passed=$($script:passed) failed=$($script:failed)"
 if ($script:failed -gt 0) { exit 1 }
