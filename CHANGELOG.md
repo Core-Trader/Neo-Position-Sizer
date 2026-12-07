@@ -11,6 +11,7 @@ Neo Position Sizer releases by CoreTrader. For changes in the upstream Position 
 
 ### Changed
 - Neo's hooks in upstream files are grouped so upstream releases merge without conflicts: one block after `#define VERSION` in `NeoPositionSizer.mq5` (the new `NeoSignals.mqh` holds the signal includes), and one block in the panel class in `Position Sizer.mqh`. Neo behaves the same.
+- **Paste from clipboard** is now the only signal control on the panel: the **Paste signal** / **Hide signal** button is gone, and the clipboard button and its status line are always shown on the Main tab. The button is smaller, and it stays inside the panel wherever the panel is placed on the chart (it could appear outside it before). The panel self-test checks this (26 checks).
 
 ## Neo 1.1 (2026-12-07)
 
