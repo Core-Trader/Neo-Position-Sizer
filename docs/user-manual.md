@@ -72,7 +72,7 @@ On the dashboard’s **Main** tab:
    ```
 
 2. Select **Paste signal** to expand the signal area.
-3. Select **Paste from clipboard**. Neo checks the prices and symbol, then suggests an order type using the current quote.
+3. Select **Paste from clipboard**. Neo checks the prices and symbol, then suggests an order type using the current quote (see [Order type suggestion](#order-type-suggestion)).
 4. Read the review window. Select **Yes** to load the signal or **No** to leave the existing fields unchanged.
 5. If the broker’s symbol name is different, such as `USDJPY.pro`, Neo uses it only when the match is unique. If the signal symbol does not match the chart, Neo names both symbols and asks whether to switch the chart. If you accept, wait for the chart to change; Neo will review the signal again.
 6. Check the Entry, Stop Loss, Take Profit fields and sizing results. Use the existing **Trade** button only if you separately decide to place the trade.
@@ -80,6 +80,16 @@ On the dashboard’s **Main** tab:
 If the symbol is missing or matches multiple broker symbols, Neo rejects it without changing the fields. If the live quote changes the suggested order type during review, paste the signal again to get a fresh review.
 
 Select **Hide signal** to collapse the paste area.
+
+### Order type suggestion
+
+Neo compares the signal's entry with the live price (Ask for BUY, Bid for SELL):
+
+- Within one price step of it: **Instant** (market order).
+- BUY above Ask: **Buy Stop**; BUY below Ask: **Buy Limit**. SELL above Bid: **Sell Limit**; SELL below Bid: **Sell Stop**.
+- **Very close to the price:** if a pending entry is closer than the broker's minimum distance for pending orders (the order would be rejected), or within twice the current spread (it would trigger almost at once), Neo suggests **Instant** instead and says why, for example "Entry is only 3 points from the price (spread 2), so a pending order may trigger almost immediately. A market order (Instant) is suggested instead." The same line appears in the Telegram summary.
+
+A market order fills at the live price, not the signal's entry, and does not wait for the signal's condition (for example a breakout above a Buy Stop). The position size is recalculated for the new stop-loss distance, so the risk stays as set. If you prefer the pending order, select **No** in the review, or with Telegram trading on, change the order type on the panel before tapping **Trade**. When the market is closed, the spread is often wide, so more entries count as close; review signals again once it opens.
 
 ## Receive signals from Telegram (optional)
 

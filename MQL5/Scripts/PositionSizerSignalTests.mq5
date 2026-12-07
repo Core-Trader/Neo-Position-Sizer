@@ -138,6 +138,24 @@ void OnStart()
    Check(TelegramErrorIsNew("token rejected",last_error),"a different error is reported");
    Check(TelegramConnectionRestored(last_error) && last_error=="","recovery is reported once and clears the error");
    Check(!TelegramConnectionRestored(last_error),"no recovery message without an earlier error");
+   // A pending entry very close to the price is warned about and a market order is suggested instead.
+   string near_stops=PendingEntryCloseWarning(true,159.157,159.150,159.152,0.001,10);
+   Check(StringFind(near_stops,"5 points")>=0 && StringFind(near_stops,"at least 10 points")>=0 &&
+         StringFind(near_stops,"rejected")>=0,"pending entry inside the broker's stops level is flagged as rejected");
+   Check(StringFind(near_stops,"market order (Instant) is suggested instead")>=0,"close entry suggests a market order");
+   Check(PendingEntryCloseWarning(true,159.202,159.150,159.152,0.001,10)=="","pending entry beyond the stops level has no warning");
+   string near_spread=PendingEntryCloseWarning(false,159.147,159.150,159.152,0.001,0);
+   Check(StringFind(near_spread,"3 points")>=0 && StringFind(near_spread,"almost immediately")>=0 &&
+         StringFind(near_spread,"market order (Instant) is suggested instead")>=0,"pending entry within two spreads may trigger at once");
+   Check(PendingEntryCloseWarning(false,159.100,159.150,159.152,0.001,0)=="","far pending entry has no warning");
+   MqlTick close_tick; ZeroMemory(close_tick); close_tick.bid=159.150; close_tick.ask=159.152;
+   PositionSizerSignal close_signal; ZeroMemory(close_signal); close_signal.buy=true; close_signal.entry=159.157;
+   string close_reason="";
+   Check(SuggestOrderWithCloseCheck(close_signal,close_tick,0.001,0.001,10,close_reason)==SIGNAL_ORDER_INSTANT &&
+         StringFind(close_reason,"suggested instead")>=0,"close BUY Stop entry becomes a market order with the reason");
+   close_signal.entry=159.202;
+   Check(SuggestOrderWithCloseCheck(close_signal,close_tick,0.001,0.001,10,close_reason)==SIGNAL_ORDER_STOP &&
+         StringFind(close_reason,"Buy Stop")>=0,"far BUY Stop entry stays a Buy Stop");
    // Neo's own files live in MQL5\Files\NeoPositionSizer.
    Check(NeoFilesFolder=="NeoPositionSizer","Neo files folder name");
    Check(TelegramTokenPath=="NeoPositionSizer\\telegram_token.txt" && TelegramOffsetPath=="NeoPositionSizer\\telegram_offset.txt",
