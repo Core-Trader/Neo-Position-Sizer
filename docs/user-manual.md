@@ -172,6 +172,18 @@ You can reply to change it. Neo updates the panel exactly as if you typed into i
 - `risk 0.5` sets the risk to 0.5%.
 - `lots 0.2` sets the position size to 0.2 lots.
 - `status` sends the current sizing again.
+- `hello` (or `hi`, `ping`) checks that Neo is on and where it is attached. It changes nothing. The account number is left out on purpose. For example:
+
+  ```text
+  Neo Position Sizer 1.0 is on.
+  Broker: OANDA TMS (OANDATMS-MT5), demo account
+  Chart: USDJPY.pro H4
+  Price: Bid 159.150 / Ask 159.152 (spread 2 points), last quote 2026.12.07 07:10 server time
+  Telegram trading: off
+  Algo Trading in MT5: on
+  ```
+
+  No reply means Neo is not reading Telegram (terminal closed, PC asleep, EA removed, or Telegram off). When the market is closed, the price is the last quote; check its time. A `hello` sent while Neo was off is ignored like any old message, so it never answers late.
 
 Each sizing reply carries a **Reset** button (next to **Trade** when Telegram trading is on). **Reset** puts Entry, Stop Loss, the Take Profits and the stop-limit price back to the values Neo starts with, as if it had just been attached. Neo then replies "Panel reset to start-up values. Orders and positions were not touched." It does not change your inputs (chat ID and the other Telegram settings), the token file, the risk, or any other panel setting, and it never closes or changes orders or positions.
 

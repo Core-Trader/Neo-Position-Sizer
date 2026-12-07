@@ -156,6 +156,20 @@ void OnStart()
    close_signal.entry=159.202;
    Check(SuggestOrderWithCloseCheck(close_signal,close_tick,0.001,0.001,10,close_reason)==SIGNAL_ORDER_STOP &&
          StringFind(close_reason,"Buy Stop")>=0,"far BUY Stop entry stays a Buy Stop");
+   // "hello", "hi" or "ping" asks Neo whether it is on and where it is attached.
+   double hv=0;
+   Check(ParseTelegramCommand("hello",hv)==TG_CMD_HELLO && ParseTelegramCommand("Hi",hv)==TG_CMD_HELLO &&
+         ParseTelegramCommand("PING",hv)==TG_CMD_HELLO && ParseTelegramCommand("hello!",hv)==TG_CMD_HELLO,"hello, hi and ping are commands");
+   Check(ParseTelegramCommand("hello there",hv)==TG_CMD_NONE,"longer greetings are not commands");
+   string hello=BuildNeoHelloText("1.0","OANDA TMS","OANDATMS-MT5",true,"USDJPY.pro","H4",3,159.150,159.152,0.001,
+                                  "2026.12.07 07:10",false,true);
+   Check(StringFind(hello,"Neo Position Sizer 1.0 is on.")==0,"hello reply says Neo is on");
+   Check(StringFind(hello,"Broker: OANDA TMS (OANDATMS-MT5), demo account")>0,"hello reply names broker, server and account type");
+   Check(StringFind(hello,"Chart: USDJPY.pro H4")>0,"hello reply names the chart");
+   Check(StringFind(hello,"Price: Bid 159.150 / Ask 159.152 (spread 2 points), last quote 2026.12.07 07:10")>0,"hello reply gives the live price");
+   Check(StringFind(hello,"Telegram trading: off")>0 && StringFind(hello,"Algo Trading in MT5: on")>0,"hello reply gives trading switches");
+   Check(StringFind(BuildNeoHelloText("1.0","X","Y",false,"EURUSD","M15",5,1.1,1.1001,0.00001,"t",true,false),"real account")>0,
+         "hello reply marks a real account");
    // Neo's own files live in MQL5\Files\NeoPositionSizer.
    Check(NeoFilesFolder=="NeoPositionSizer","Neo files folder name");
    Check(TelegramTokenPath=="NeoPositionSizer\\telegram_token.txt" && TelegramOffsetPath=="NeoPositionSizer\\telegram_offset.txt",

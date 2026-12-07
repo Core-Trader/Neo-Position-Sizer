@@ -416,6 +416,19 @@ void TelegramHandleCallback(const TelegramUpdate &update)
     }
 }
 
+// The "hello" reply, from this chart and terminal. The account number is left out on purpose.
+string NeoHelloText()
+{
+    MqlTick tick; ZeroMemory(tick); SymbolInfoTick(SymbolForTrading,tick);
+    string timeframe=EnumToString((ENUM_TIMEFRAMES)Period()); StringReplace(timeframe,"PERIOD_","");
+    bool demo=(AccountInfoInteger(ACCOUNT_TRADE_MODE)!=ACCOUNT_TRADE_MODE_REAL);
+    bool algo=(TerminalInfoInteger(TERMINAL_TRADE_ALLOWED)!=0 && MQLInfoInteger(MQL_TRADE_ALLOWED)!=0);
+    string quote_time=(tick.time>0 ? TimeToString(tick.time,TIME_DATE|TIME_MINUTES)+" server time" : "none");
+    return BuildNeoHelloText(NEO_VERSION_NAME,AccountInfoString(ACCOUNT_COMPANY),AccountInfoString(ACCOUNT_SERVER),demo,
+                             SymbolForTrading,timeframe,(int)SymbolInfoInteger(SymbolForTrading,SYMBOL_DIGITS),tick.bid,tick.ask,
+                             SymbolInfoDouble(SymbolForTrading,SYMBOL_POINT),quote_time,TelegramTradingOn(),algo);
+}
+
 void TelegramHandleUpdate(const TelegramUpdate &update)
 {
     if(update.kind==TG_UPDATE_CALLBACK) { TelegramHandleCallback(update); return; }
@@ -425,6 +438,7 @@ void TelegramHandleUpdate(const TelegramUpdate &update)
     if(command==TG_CMD_RISK) { ExtDialog.SetRiskPercentFromTelegram(value); ExtDialog.RefreshValues(); SendTelegramSummary(); }
     else if(command==TG_CMD_LOTS) { ExtDialog.SetPositionSizeFromTelegram(value); ExtDialog.RefreshValues(); SendTelegramSummary(); }
     else if(command==TG_CMD_STATUS) { ExtDialog.RefreshValues(); SendTelegramSummary(); }
+    else if(command==TG_CMD_HELLO) TelegramReply(NeoHelloText());
     else if(!LooksLikeSignalAttempt(update.text)) TelegramReply(TelegramNotUnderstoodText()); // Chat sent by mistake.
     else ApplyPositionSizerSignalText(update.text,"Telegram");
 }
