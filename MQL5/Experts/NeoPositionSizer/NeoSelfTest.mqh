@@ -114,6 +114,16 @@ void NeoRunSelfTest()
     NeoSelfCheck(!NeoSelfNear(sets.StopLossLevel,sl,half_point),"Reset moves the stop loss off the signal's");
 
     NeoSelfCheck(StringFind(NeoHelloText(),"Chart: "+_Symbol)>=0,"hello reply names the chart");
+
+    // Paste from clipboard is the only signal control: a compact button inside the panel, its status line below.
+    // Positions are chart coordinates, so a layout that drops the panel's offset puts the button outside it.
+    bool button_inside=ExtDialog.m_BtnSignalClipboard.Left()>=ExtDialog.Left() && ExtDialog.m_BtnSignalClipboard.Right()<=ExtDialog.Right() &&
+                       ExtDialog.m_BtnSignalClipboard.Width()<ExtDialog.Width()/2 &&
+                       ExtDialog.m_LblSignalStatus.Top()>ExtDialog.m_BtnSignalClipboard.Top() &&
+                       ExtDialog.m_LblSignalStatus.Left()>=ExtDialog.Left();
+    bool shown=(sets.SelectedTab!=MainTab || ExtDialog.IsMinimized() || ExtDialog.m_BtnSignalClipboard.IsVisible());
+    NeoSelfCheck(button_inside && shown && ObjectFind(ChartID(),ExtDialog.PanelId()+"m_BtnSignalToggle")<0,
+                 "Paste from clipboard is a compact button inside the panel, with no toggle");
     NeoSelfCheck(OrdersTotal()==orders_before && PositionsTotal()==positions_before,"no order or position was placed");
 
     PrintFormat("NEO_SELF_TEST passed=%d failed=%d",NeoSelfTestPassed,NeoSelfTestFailed);

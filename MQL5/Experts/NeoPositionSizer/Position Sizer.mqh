@@ -83,9 +83,8 @@ public:
     virtual bool     IsMinimized() {return m_minimized;}
     string           PanelId() {return m_name;} // For Strategy Tester support.
     // Neo Position Sizer by CoreTrader: signal controls on the Main tab, kept in one block for upstream merges.
-    CButton          m_BtnSignalToggle, m_BtnSignalClipboard;
+    CButton          m_BtnSignalClipboard;
     CLabel           m_LblSignalStatus;
-    bool             SignalPanelExpanded;
     void             SetSignalStatus(const string message,const bool error=false)
     {
         m_LblSignalStatus.Text(message);
@@ -252,7 +251,6 @@ private:
     void OnChangeChkAskForConfirmation();
     void OnChangeChkCommentAutoSuffix();
     void OnClickBtnTabMain();
-    void OnClickBtnSignalToggle();
     void OnClickBtnSignalClipboard();
     void OnClickBtnTabRisk();
     void OnClickBtnTabMargin();
@@ -350,7 +348,6 @@ ON_EVENT(ON_CHANGE, m_ChkDoNotApplyTakeProfit, OnChangeChkDoNotApplyTakeProfit)
 ON_EVENT(ON_CHANGE, m_ChkAskForConfirmation, OnChangeChkAskForConfirmation)
 ON_EVENT(ON_CHANGE, m_ChkCommentAutoSuffix, OnChangeChkCommentAutoSuffix)
 ON_EVENT(ON_CLICK, m_BtnTabMain, OnClickBtnTabMain)
-ON_EVENT(ON_CLICK, m_BtnSignalToggle, OnClickBtnSignalToggle)
 ON_EVENT(ON_CLICK, m_BtnSignalClipboard, OnClickBtnSignalClipboard)
 ON_EVENT(ON_CLICK, m_BtnTabRisk, OnClickBtnTabRisk)
 ON_EVENT(ON_CLICK, m_BtnTabMargin, OnClickBtnTabMargin)
@@ -373,7 +370,6 @@ CPositionSizeCalculator *TesterPanelPointer = NULL; // Lets the Trading library 
 
 CPositionSizeCalculator::CPositionSizeCalculator(void)
 {
-    SignalPanelExpanded = false;
     UpdateFileName();
     InitVariables();
     OutsideCloseButtonsCorner = CORNER_RIGHT_LOWER;
@@ -961,19 +957,16 @@ bool CPositionSizeCalculator::CreateObjects()
 
     y += element_height + v_spacing;
 
-    // Signal entry expands inside the dashboard and stays separate from the Trade action.
-    if (!ButtonCreate(MainTabList, m_BtnSignalToggle, first_column_start, y, panel_end, y + element_height,
-                      "m_BtnSignalToggle", PositionSizerSignalToggleCaption(SignalPanelExpanded))) return false;
-    y += element_height + v_spacing;
     // MT5 edit boxes hold at most 63 characters, so the signal is read from the clipboard instead.
-    if (!ButtonCreate(MainTabList, m_BtnSignalClipboard, first_column_start, y, panel_end, y + element_height,
-                      "m_BtnSignalClipboard", "Paste from clipboard")) return false;
+    // A compact button, styled like Costs >>, with its status line below; separate from the Trade action.
+    int signal_button_width = (int)MathRound(120 * m_DPIScale);
+    if (!ButtonCreate(MainTabList, m_BtnSignalClipboard, first_column_start, y + v_spacing / 2, first_column_start + signal_button_width, y + element_height - v_spacing / 2,
+                      "m_BtnSignalClipboard", "Paste from clipboard", "Load a signal copied to the Windows clipboard")) return false;
+    m_BtnSignalClipboard.FontSize(8);
     y += element_height + v_spacing;
     if (!LabelCreate(MainTabList, m_LblSignalStatus, first_column_start, y, panel_end, y + element_height,
                      "m_LblSignalStatus", "Copy a signal, then press Paste from clipboard.")) return false;
     m_LblSignalStatus.FontSize(8);
-    m_BtnSignalClipboard.Hide();
-    m_LblSignalStatus.Hide();
     y += element_height + v_spacing;
 
     // EarnForex URL
@@ -2073,14 +2066,9 @@ void CPositionSizeCalculator::MoveAndResize()
     if (sets.SelectedTab == MainTab)
     {
         int signal_row = ref_point + col_height;
-        m_BtnSignalToggle.Move(m_BtnSignalToggle.Left(), signal_row);
-        ref_point = signal_row;
-        if (SignalPanelExpanded)
-        {
-            m_BtnSignalClipboard.Move(first_column_start, ref_point + col_height);
-            m_LblSignalStatus.Move(first_column_start, ref_point + 2 * col_height);
-            ref_point += 2 * col_height;
-        }
+        m_BtnSignalClipboard.Move(m_BtnSignalClipboard.Left(), signal_row + v_spacing / 2);
+        m_LblSignalStatus.Move(m_LblSignalStatus.Left(), signal_row + col_height);
+        ref_point = signal_row + col_height;
     }
     m_LblURL.Move(m_LblURL.Left(), ref_point + col_height);
     m_BtnCosts.Move(m_BtnCosts.Left(), ref_point + col_height + v_spacing / 2 - (int)MathRound(2 * m_DPIScale)); // The same row as the URL.
@@ -2881,18 +2869,8 @@ void CPositionSizeCalculator::ShowMain()
         m_LblPointValue.Show();
         m_EdtPointValue.Show();
     }
-    m_BtnSignalToggle.Show();
-    m_BtnSignalToggle.Text(PositionSizerSignalToggleCaption(SignalPanelExpanded));
-    if (SignalPanelExpanded)
-    {
-        m_BtnSignalClipboard.Show();
-        m_LblSignalStatus.Show();
-    }
-    else
-    {
-        m_BtnSignalClipboard.Hide();
-        m_LblSignalStatus.Hide();
-    }
+    m_BtnSignalClipboard.Show();
+    m_LblSignalStatus.Show();
     m_LblURL.Show();
 }
 
@@ -3252,24 +3230,6 @@ void CPositionSizeCalculator::ProcessTPChange(const bool tp_button_click)
 //|                   EVENTS                   |
 //|                                            |
 //+--------------------------------------------+
-void CPositionSizeCalculator::OnClickBtnSignalToggle()
-{
-    SignalPanelExpanded = !SignalPanelExpanded;
-    m_BtnSignalToggle.Text(PositionSizerSignalToggleCaption(SignalPanelExpanded));
-    if (SignalPanelExpanded)
-    {
-        m_BtnSignalClipboard.Show();
-        m_LblSignalStatus.Show();
-    }
-    else
-    {
-        m_BtnSignalClipboard.Hide();
-        m_LblSignalStatus.Hide();
-    }
-    MoveAndResize();
-    ChartRedraw();
-}
-
 void CPositionSizeCalculator::OnClickBtnSignalClipboard()
 {
     string text = "", error = "";

@@ -33,7 +33,8 @@ string FindPanelObjectSuffix(const string suffix)
 
 void OnStart()
   {
-   Check(HasPanelObjectSuffix("m_BtnSignalToggle"),"dashboard has signal toggle");
+   // Paste from clipboard is the only signal control: no Paste signal / Hide signal toggle.
+   Check(!HasPanelObjectSuffix("m_BtnSignalToggle"),"dashboard has no signal toggle");
    Check(HasPanelObjectSuffix("m_BtnSignalClipboard"),"dashboard has Paste from clipboard button");
    // MT5 edit boxes hold at most 63 characters, so a full signal cannot be pasted into one.
    Check(!HasPanelObjectSuffix("m_EdtSignalPaste"),"dashboard has no length-limited signal edit box");

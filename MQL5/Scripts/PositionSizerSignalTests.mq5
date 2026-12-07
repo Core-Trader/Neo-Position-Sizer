@@ -13,8 +13,6 @@ void Check(const bool condition,const string name)
 
 void OnStart()
   {
-   Check(PositionSizerSignalToggleCaption(false)=="Paste signal","collapsed toggle caption");
-   Check(PositionSizerSignalToggleCaption(true)=="Hide signal","expanded toggle caption");
    string mismatch=BuildPositionSizerChartMismatchPrompt("USDJPY.pro","EURUSD.pro");
    Check(StringFind(mismatch,"USDJPY.pro")>=0 && StringFind(mismatch,"EURUSD.pro")>=0 &&
          StringFind(mismatch,"switch")>=0,"chart mismatch warning names both symbols and asks first");
