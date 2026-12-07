@@ -1,0 +1,25 @@
+# Neo Position Sizer by CoreTrader: every Neo hook must stay in place, and the upstream update tools must work.
+name: Neo checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hooks-and-tools:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch upstream release tags (for the real-history tests)
+        run: git fetch --quiet --no-tags https://github.com/EarnForex/PositionSizer.git "+refs/tags/*:refs/tags/*"
+      - name: Neo hooks are in place
+        run: pwsh -NoProfile -File tools/Test-NeoHooks.ps1
+      - name: Upstream update tools
+        run: pwsh -NoProfile -File tools/tests/NeoUpstream.Tests.ps1

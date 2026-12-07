@@ -11,6 +11,8 @@
 #define VERSION "1.10" // MT5 needs a numeric version; Neo 1.1.
 #define NEO_VERSION_NAME "1.1" // Neo's own version, shown in the panel caption.
 #define UPSTREAM_POSITION_SIZER_VERSION "3.17" // EarnForex Position Sizer release this CoreTrader fork is based on.
+#property description "Neo Position Sizer 1.1 by CoreTrader, based on EarnForex Position Sizer 3.17.\r\n"
+#include "NeoSignals.mqh" // Neo Position Sizer by CoreTrader: signal and Telegram code (no panel dependency).
 #property version VERSION
 
 #include "Translations\English.mqh"
@@ -23,24 +25,16 @@
 //#include "Translations\Spanish.mqh"
 //#include "Translations\Ukrainian.mqh"
 
-#property description "Neo Position Sizer 1.1 by CoreTrader, based on EarnForex Position Sizer 3.17.\r\n"
 #property description DESCRIPTION_LINE_1
 #property description DESCRIPTION_LINE_2
 #property description DESCRIPTION_LINE_3
 #property description DESCRIPTION_LINE_4
 
-bool ApplyPositionSizerSignalText(const string text,const string source);
-
-#include "SignalDashboard.mqh"
-#include "SignalInput.mqh"
-#include "SignalClipboard.mqh"
 #include "Position Sizer.mqh"
 #include "PortfolioRisk.mqh"
 #include "PortfolioMargin.mqh"
 #include "Position Sizer Trading.mqh"
 #include "TesterSupport.mqh"
-#include "SignalReview.mqh"
-#include "SignalTelegram.mqh"
 
 // Default values for settings:
 double EntryLevel = 0;
@@ -660,7 +654,6 @@ int OnInit()
 
     // If symbol change with a reset was enacted.
     if (is_InitControlsValues_required) ExtDialog.InitControlsValues();
-
     NeoReapplyChartSwitchSignal(); // Neo Position Sizer by CoreTrader.
 
     ChartSetInteger(ChartID(), CHART_EVENT_MOUSE_MOVE, true); // Position Sizer needs mouse move events. Some other indicator may disable them. Make sure they are enabled.

@@ -1,6 +1,10 @@
 #ifndef CORETRADER_NEO_SIGNAL_BRIDGE_MQH
 #define CORETRADER_NEO_SIGNAL_BRIDGE_MQH
 
+#ifdef NEO_SELF_TEST
+void NeoRunSelfTest(); // NeoSelfTest.mqh, included at the end of this file.
+#endif
+
 // Neo Position Sizer by CoreTrader, based on EarnForex Position Sizer 3.17.
 // Connects the signal and Telegram features to the Position Sizer panel. The main .mq5 file
 // only includes this file and calls NeoTelegramInit(), NeoReapplyChartSwitchSignal(),
@@ -276,6 +280,9 @@ void NeoTelegramInit()
     PositionSizerTelegramActive=false;
     PositionSizerTelegramToken="";
     PositionSizerTelegramOffset=0;
+#ifdef NEO_SELF_TEST
+    return; // The self-test never reads or writes Telegram.
+#endif
     if (EnableTelegramSignals)
     {
         string telegram_error="";
@@ -308,6 +315,10 @@ void NeoTelegramInit()
 // Called at the end of OnInit(): re-applies a signal saved before a chart switch.
 void NeoReapplyChartSwitchSignal()
 {
+#ifdef NEO_SELF_TEST
+    NeoRunSelfTest(); // NeoSelfTest.mq5 only: the panel self-test runs here, once the panel is ready.
+    return;
+#endif
     string switched_source="";
     string switched_signal=LoadChartSwitchSignal(switched_source);
     if (switched_signal!="") ApplyPositionSizerSignalText(switched_signal,(switched_source=="" ? "clipboard" : switched_source));
@@ -496,5 +507,10 @@ void PollPositionSizerTelegramIfDue()
         }
     }
 }
+
+
+#ifdef NEO_SELF_TEST
+#include "NeoSelfTest.mqh"
+#endif
 
 #endif
