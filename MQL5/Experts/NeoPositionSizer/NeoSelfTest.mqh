@@ -124,6 +124,23 @@ void NeoRunSelfTest()
     bool shown=(sets.SelectedTab!=MainTab || ExtDialog.IsMinimized() || ExtDialog.m_BtnSignalClipboard.IsVisible());
     NeoSelfCheck(button_inside && shown && ObjectFind(ChartID(),ExtDialog.PanelId()+"m_BtnSignalToggle")<0,
                  "Paste from clipboard is a compact button inside the panel, with no toggle");
+
+    // A long status message wraps onto a second line inside the panel, and the panel grows to hold it.
+    int height_before=ExtDialog.Height();
+    string rejected="Signal rejected: Use: BUY SYMBOL @ entry | SL: price | TP: price, price...";
+    ExtDialog.SetSignalStatus(rejected,true);
+    string font=ObjectGetString(ChartID(),ExtDialog.m_LblSignalStatus.Name(),OBJPROP_FONT);
+    double dpi_scale=TerminalInfoInteger(TERMINAL_SCREEN_DPI)/96.0; // As the panel computes it.
+    string line1=ExtDialog.m_LblSignalStatus.Text(), line2=ExtDialog.m_LblSignalStatus2.Text();
+    int line_right=ExtDialog.m_LblSignalStatus.Left()+MathMax(PositionSizerTextWidth(line1,font,8,dpi_scale),
+                                                              PositionSizerTextWidth(line2,font,8,dpi_scale));
+    NeoSelfCheck(ExtDialog.SignalStatusWrapped && line1+" "+line2==rejected && line_right<=ExtDialog.Right() &&
+                 ExtDialog.m_LblSignalStatus2.Top()>ExtDialog.m_LblSignalStatus.Top() &&
+                 (ExtDialog.IsMinimized() || ExtDialog.Height()>height_before),
+                 "long status wraps onto two lines inside the panel");
+    ExtDialog.SetSignalStatus("Signal loaded.");
+    NeoSelfCheck(!ExtDialog.SignalStatusWrapped && (ExtDialog.IsMinimized() || ExtDialog.Height()==height_before),
+                 "short status goes back to one line");
     NeoSelfCheck(OrdersTotal()==orders_before && PositionsTotal()==positions_before,"no order or position was placed");
 
     PrintFormat("NEO_SELF_TEST passed=%d failed=%d",NeoSelfTestPassed,NeoSelfTestFailed);

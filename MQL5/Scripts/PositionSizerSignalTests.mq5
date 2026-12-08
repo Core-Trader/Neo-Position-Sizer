@@ -16,6 +16,17 @@ void OnStart()
    string mismatch=BuildPositionSizerChartMismatchPrompt("USDJPY.pro","EURUSD.pro");
    Check(StringFind(mismatch,"USDJPY.pro")>=0 && StringFind(mismatch,"EURUSD.pro")>=0 &&
          StringFind(mismatch,"switch")>=0,"chart mismatch warning names both symbols and asks first");
+   // The status line wraps to a second line that fits the panel, instead of running past its edge.
+   string font="Trebuchet MS"; int width=300; string line1="",line2="";
+   SplitPositionSizerStatus("Signal loaded.",font,8,1.0,width,line1,line2);
+   Check(line1=="Signal loaded." && line2=="","short status stays on one line");
+   string rejected="Signal rejected: Use: BUY SYMBOL @ entry | SL: price | TP: price, price...";
+   SplitPositionSizerStatus(rejected,font,8,1.0,width,line1,line2);
+   Check(line2!="" && line1+" "+line2==rejected && PositionSizerTextWidth(line1,font,8,1.0)<=width &&
+         PositionSizerTextWidth(line2,font,8,1.0)<=width,"long status wraps between words, both lines fit, nothing lost");
+   SplitPositionSizerStatus(mismatch+" "+mismatch+" "+mismatch,font,8,1.0,width,line1,line2);
+   Check(StringSubstr(line2,StringLen(line2)-3)=="..." && PositionSizerTextWidth(line2,font,8,1.0)<=width,
+         "status longer than two lines ends in ... and fits");
    string example="BUY USDJPY @ 159.153 | SL: 157.916 | TP: 159.330, 159.506, 159.683, 159.860, 160.036";
    PositionSizerSignal signal; string error="";
    bool parsed=ParsePositionSizerSignal(example,signal,error);

@@ -63,7 +63,7 @@ These are rejected, and Neo says why without changing the panel:
 
 MT5 text boxes hold at most 63 characters, which is shorter than a full signal, so Neo reads the signal straight from the Windows clipboard. This needs DLL imports for Neo Position Sizer: press **F7** on the chart, open the **Dependencies** tab, tick **Allow DLL imports**, and select **OK**. Neo only uses the standard Windows clipboard functions.
 
-The **Main** tab has a small **Paste from clipboard** button below the position size, with a status line under it that shows the result of the last paste. It is the only signal control on the panel; there is no box to type a signal into.
+The **Main** tab has a small **Paste from clipboard** button below the position size, with a status line under it that shows the result of the last paste. A long message, such as a rejection that repeats the expected format, wraps onto a second line; hover over the status line to see the whole message. The button is the only signal control on the panel; there is no box to type a signal into.
 
 1. Copy a signal in the [signal format](#signal-format) (from Telegram, a browser, or any text editor; line breaks are fine):
 

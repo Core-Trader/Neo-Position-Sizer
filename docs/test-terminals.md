@@ -31,7 +31,7 @@ The Telegram token file belongs in the OANDA data folder: `<data folder>\MQL5\Fi
 
 `NeoSelfTest.mq5` runs only in the Strategy Tester, so any of the four terminals can run it. Compile it like `NeoPositionSizer.mq5` (step 2 above), then either:
 
-- **In the terminal:** open the Strategy Tester, choose **NeoPositionSizer\NeoSelfTest**, any symbol, timeframe and a few days, and start. The Journal shows `NEO_SELF_TEST passed=26 failed=0`.
+- **In the terminal:** open the Strategy Tester, choose **NeoPositionSizer\NeoSelfTest**, any symbol, timeframe and a few days, and start. The Journal shows `NEO_SELF_TEST passed=28 failed=0`.
 - **From the command line**, with the terminal closed: save this as `selftest.ini` (UTF-16), then start the terminal with it. The terminal runs the test and closes; the result is in `<data folder>\Tester\logs\<date>.log`.
 
   ```ini

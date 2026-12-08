@@ -85,10 +85,29 @@ public:
     // Neo Position Sizer by CoreTrader: signal controls on the Main tab, kept in one block for upstream merges.
     CButton          m_BtnSignalClipboard;
     CLabel           m_LblSignalStatus;
+    CLabel           m_LblSignalStatus2; // Second status line, shown only when a message needs it.
+    bool             SignalStatusWrapped;
     void             SetSignalStatus(const string message,const bool error=false)
     {
-        m_LblSignalStatus.Text(message);
-        m_LblSignalStatus.Color(error ? clrTomato : clrDarkGreen);
+        // A chart label never wraps, so a long message goes on two lines that fit the panel; the tooltip has all of it.
+        string font = ObjectGetString(m_chart_id, m_LblSignalStatus.Name(), OBJPROP_FONT);
+        int margin = m_LblSignalStatus.Left() - Left(); // The same space on the right as on the left.
+        int max_width = Right() - m_LblSignalStatus.Left() - margin;
+        string line1 = "", line2 = "";
+        SplitPositionSizerStatus(message, font, 8, m_DPIScale, max_width, line1, line2);
+        color clr = (error ? clrTomato : clrDarkGreen);
+        m_LblSignalStatus.Text(line1);
+        m_LblSignalStatus.Color(clr);
+        m_LblSignalStatus2.Text(line2 == "" ? " " : line2); // An empty label text would show as "Label".
+        m_LblSignalStatus2.Color(clr);
+        ObjectSetString(m_chart_id, m_LblSignalStatus.Name(), OBJPROP_TOOLTIP, message);
+        ObjectSetString(m_chart_id, m_LblSignalStatus2.Name(), OBJPROP_TOOLTIP, message);
+        bool wrapped = (line2 != "");
+        if (wrapped == SignalStatusWrapped) return;
+        SignalStatusWrapped = wrapped;
+        if (wrapped && sets.SelectedTab == MainTab && !m_minimized) m_LblSignalStatus2.Show();
+        else m_LblSignalStatus2.Hide();
+        MoveAndResize();
     }
     // Neo Position Sizer by CoreTrader: Telegram "risk"/"lots" replies behave like typing into these fields.
     void             SetRiskPercentFromTelegram(const double risk)
@@ -967,6 +986,12 @@ bool CPositionSizeCalculator::CreateObjects()
     if (!LabelCreate(MainTabList, m_LblSignalStatus, first_column_start, y, panel_end, y + element_height,
                      "m_LblSignalStatus", "Copy a signal, then press Paste from clipboard.")) return false;
     m_LblSignalStatus.FontSize(8);
+    // Second status line: ShowMain shows it only while a message needs it.
+    if (!LabelCreate(MainTabList, m_LblSignalStatus2, first_column_start, y, panel_end, y + element_height,
+                     "m_LblSignalStatus2", " ")) return false;
+    m_LblSignalStatus2.FontSize(8);
+    m_LblSignalStatus2.Hide();
+    SignalStatusWrapped = false;
     y += element_height + v_spacing;
 
     // EarnForex URL
@@ -2069,6 +2094,12 @@ void CPositionSizeCalculator::MoveAndResize()
         m_BtnSignalClipboard.Move(m_BtnSignalClipboard.Left(), signal_row + v_spacing / 2);
         m_LblSignalStatus.Move(m_LblSignalStatus.Left(), signal_row + col_height);
         ref_point = signal_row + col_height;
+        if (SignalStatusWrapped)
+        {
+            int status_line_height = (int)MathRound(14 * m_DPIScale); // Font-8 lines, set as one paragraph.
+            m_LblSignalStatus2.Move(m_LblSignalStatus2.Left(), ref_point + status_line_height);
+            ref_point += status_line_height;
+        }
     }
     m_LblURL.Move(m_LblURL.Left(), ref_point + col_height);
     m_BtnCosts.Move(m_BtnCosts.Left(), ref_point + col_height + v_spacing / 2 - (int)MathRound(2 * m_DPIScale)); // The same row as the URL.
@@ -2871,6 +2902,8 @@ void CPositionSizeCalculator::ShowMain()
     }
     m_BtnSignalClipboard.Show();
     m_LblSignalStatus.Show();
+    if (SignalStatusWrapped) m_LblSignalStatus2.Show();
+    else m_LblSignalStatus2.Hide();
     m_LblURL.Show();
 }
 
