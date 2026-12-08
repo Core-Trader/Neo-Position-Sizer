@@ -94,7 +94,7 @@ public:
         int margin = m_LblSignalStatus.Left() - Left(); // The same space on the right as on the left.
         int max_width = Right() - m_LblSignalStatus.Left() - margin;
         string line1 = "", line2 = "";
-        SplitPositionSizerStatus(message, font, 8, m_DPIScale, max_width, line1, line2);
+        SplitPositionSizerStatus(message, font, NEO_SIGNAL_STATUS_FONT_SIZE, m_DPIScale, max_width, line1, line2);
         color clr = (error ? clrTomato : clrDarkGreen);
         m_LblSignalStatus.Text(line1);
         m_LblSignalStatus.Color(clr);
@@ -985,11 +985,11 @@ bool CPositionSizeCalculator::CreateObjects()
     y += element_height + v_spacing;
     if (!LabelCreate(MainTabList, m_LblSignalStatus, first_column_start, y, panel_end, y + element_height,
                      "m_LblSignalStatus", "Copy a signal, then press Paste from clipboard.")) return false;
-    m_LblSignalStatus.FontSize(8);
+    m_LblSignalStatus.FontSize(NEO_SIGNAL_STATUS_FONT_SIZE);
     // Second status line: ShowMain shows it only while a message needs it.
     if (!LabelCreate(MainTabList, m_LblSignalStatus2, first_column_start, y, panel_end, y + element_height,
                      "m_LblSignalStatus2", " ")) return false;
-    m_LblSignalStatus2.FontSize(8);
+    m_LblSignalStatus2.FontSize(NEO_SIGNAL_STATUS_FONT_SIZE);
     m_LblSignalStatus2.Hide();
     SignalStatusWrapped = false;
     y += element_height + v_spacing;
@@ -2096,7 +2096,7 @@ void CPositionSizeCalculator::MoveAndResize()
         ref_point = signal_row + col_height;
         if (SignalStatusWrapped)
         {
-            int status_line_height = (int)MathRound(14 * m_DPIScale); // Font-8 lines, set as one paragraph.
+            int status_line_height = (int)MathRound(12 * m_DPIScale); // Small-font lines, set as one paragraph.
             m_LblSignalStatus2.Move(m_LblSignalStatus2.Left(), ref_point + status_line_height);
             ref_point += status_line_height;
         }

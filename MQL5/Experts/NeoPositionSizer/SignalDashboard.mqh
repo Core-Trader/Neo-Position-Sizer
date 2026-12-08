@@ -3,6 +3,8 @@
 
 // Neo Position Sizer by CoreTrader, based on EarnForex Position Sizer 3.17: dashboard signal controls.
 
+#define NEO_SIGNAL_STATUS_FONT_SIZE 7 // Status line under Paste from clipboard, in points: a little smaller than the panel's labels.
+
 string BuildPositionSizerChartMismatchPrompt(const string signal_symbol,const string chart_symbol)
   {
    return StringFormat("Warning: this signal is for %s, but Neo Position Sizer is loaded on %s. Would you like to switch this chart to %s?",
