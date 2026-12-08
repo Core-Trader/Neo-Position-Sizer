@@ -114,6 +114,39 @@ void NeoRunSelfTest()
     NeoSelfCheck(!NeoSelfNear(sets.StopLossLevel,sl,half_point),"Reset moves the stop loss off the signal's");
 
     NeoSelfCheck(StringFind(NeoHelloText(),"Chart: "+_Symbol)>=0,"hello reply names the chart");
+
+    // Paste from clipboard is the only signal control: a compact button inside the panel, its status line below.
+    // Positions are chart coordinates, so a layout that drops the panel's offset puts the button outside it.
+    bool button_inside=ExtDialog.m_BtnSignalClipboard.Left()>=ExtDialog.Left() && ExtDialog.m_BtnSignalClipboard.Right()<=ExtDialog.Right() &&
+                       ExtDialog.m_BtnSignalClipboard.Width()<ExtDialog.Width()/2 &&
+                       ExtDialog.m_LblSignalStatus.Top()>ExtDialog.m_BtnSignalClipboard.Top() &&
+                       ExtDialog.m_LblSignalStatus.Left()>=ExtDialog.Left();
+    bool shown=(sets.SelectedTab!=MainTab || ExtDialog.IsMinimized() || ExtDialog.m_BtnSignalClipboard.IsVisible());
+    NeoSelfCheck(button_inside && shown && ObjectFind(ChartID(),ExtDialog.PanelId()+"m_BtnSignalToggle")<0,
+                 "Paste from clipboard is a compact button inside the panel, with no toggle");
+
+    // A long status message wraps onto a second line inside the panel, and the panel grows to hold it.
+    int height_before=ExtDialog.Height();
+    string rejected="Format: BUY SYMBOL @ entry | SL: price | TP: price, price... (a long status, as a rejection with a reason)";
+    ExtDialog.SetSignalStatus(rejected,true);
+    string font=ObjectGetString(ChartID(),ExtDialog.m_LblSignalStatus.Name(),OBJPROP_FONT);
+    string line1=ExtDialog.m_LblSignalStatus.Text(), line2=ExtDialog.m_LblSignalStatus2.Text();
+    int line_right=ExtDialog.m_LblSignalStatus.Left()+MathMax(PositionSizerTextWidth(line1,font,NEO_SIGNAL_STATUS_FONT_SIZE),
+                                                              PositionSizerTextWidth(line2,font,NEO_SIGNAL_STATUS_FONT_SIZE));
+    NeoSelfCheck(ExtDialog.SignalStatusWrapped && line1+" "+line2==rejected && line_right<=ExtDialog.Right() &&
+                 ExtDialog.m_LblSignalStatus2.Top()>ExtDialog.m_LblSignalStatus.Top() &&
+                 (ExtDialog.IsMinimized() || ExtDialog.Height()>height_before),
+                 "long status wraps onto two lines inside the panel");
+    ExtDialog.SetSignalStatus("Signal loaded.");
+    NeoSelfCheck(!ExtDialog.SignalStatusWrapped && (ExtDialog.IsMinimized() || ExtDialog.Height()==height_before),
+                 "short status goes back to one line");
+    // The format hint, the most common rejection, fits on one line.
+    PositionSizerSignal not_a_signal; string format_error="";
+    ParsePositionSizerSignal("hello there",not_a_signal,format_error);
+    ExtDialog.SetSignalStatus(format_error,true);
+    NeoSelfCheck(StringFind(format_error,"Use: BUY SYMB @ entry")==0 && !ExtDialog.SignalStatusWrapped &&
+                 ExtDialog.m_LblSignalStatus.Text()==format_error,"format hint fits on one status line: "+format_error);
+    ExtDialog.SetSignalStatus("Signal loaded.");
     NeoSelfCheck(OrdersTotal()==orders_before && PositionsTotal()==positions_before,"no order or position was placed");
 
     PrintFormat("NEO_SELF_TEST passed=%d failed=%d",NeoSelfTestPassed,NeoSelfTestFailed);

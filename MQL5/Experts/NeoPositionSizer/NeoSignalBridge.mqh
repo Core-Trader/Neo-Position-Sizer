@@ -229,7 +229,13 @@ bool ApplyPositionSizerSignalText(const string text,const string source)
     // With Telegram trading on, a Telegram signal is reviewed in the chat: no MT5 popup may freeze the EA.
     bool chat_review=(source=="Telegram" && TelegramTradingOn());
     PositionSizerSignal signal; string error="";
-    if(!ParsePositionSizerSignal(text,signal,error)) { SignalRejected("Signal rejected: "+error,source); return false; }
+    if(!ParsePositionSizerSignal(text,signal,error))
+      {
+        // The panel shows only the reason (red); a Telegram reply also says the signal was rejected.
+        SetPositionSizerSignalStatus(error,true);
+        if(source=="Telegram") TelegramReply("Signal rejected: "+error);
+        return false;
+      }
     string resolved=""; bool ambiguous=false;
     if(!ResolvePositionSizerSignalSymbol(signal.symbol,resolved,ambiguous))
       { SignalRejected((ambiguous ? "Signal symbol is ambiguous at this broker.":"Signal symbol was not found in Market Watch."),source); return false; }

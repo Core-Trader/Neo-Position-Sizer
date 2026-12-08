@@ -63,7 +63,7 @@ These are rejected, and Neo says why without changing the panel:
 
 MT5 text boxes hold at most 63 characters, which is shorter than a full signal, so Neo reads the signal straight from the Windows clipboard. This needs DLL imports for Neo Position Sizer: press **F7** on the chart, open the **Dependencies** tab, tick **Allow DLL imports**, and select **OK**. Neo only uses the standard Windows clipboard functions.
 
-On the dashboard’s **Main** tab:
+The **Main** tab has a small **Paste from clipboard** button below the position size, with a status line under it that shows the result of the last paste. A long message, such as a rejection that repeats the expected format, wraps onto a second line; hover over the status line to see the whole message. The button is the only signal control on the panel; there is no box to type a signal into.
 
 1. Copy a signal in the [signal format](#signal-format) (from Telegram, a browser, or any text editor; line breaks are fine):
 
@@ -71,15 +71,12 @@ On the dashboard’s **Main** tab:
    BUY USDJPY @ 159.153 | SL: 157.916 | TP: 159.330, 159.506, 159.683, 159.860, 160.036
    ```
 
-2. Select **Paste signal** to expand the signal area.
-3. Select **Paste from clipboard**. Neo checks the prices and symbol, then suggests an order type using the current quote (see [Order type suggestion](#order-type-suggestion)).
-4. Read the review window. Select **Yes** to load the signal or **No** to leave the existing fields unchanged.
-5. If the broker’s symbol name is different, such as `USDJPY.pro`, Neo uses it only when the match is unique. If the signal symbol does not match the chart, Neo names both symbols and asks whether to switch the chart. If you accept, wait for the chart to change; Neo will review the signal again.
-6. Check the Entry, Stop Loss, Take Profit fields and sizing results. Use the existing **Trade** button only if you separately decide to place the trade.
+2. Select **Paste from clipboard**. Neo checks the prices and symbol, then suggests an order type using the current quote (see [Order type suggestion](#order-type-suggestion)).
+3. Read the review window. Select **Yes** to load the signal or **No** to leave the existing fields unchanged.
+4. If the broker’s symbol name is different, such as `USDJPY.pro`, Neo uses it only when the match is unique. If the signal symbol does not match the chart, Neo names both symbols and asks whether to switch the chart. If you accept, wait for the chart to change; Neo will review the signal again.
+5. Check the Entry, Stop Loss, Take Profit fields and sizing results. Use the existing **Trade** button only if you separately decide to place the trade.
 
 If the symbol is missing or matches multiple broker symbols, Neo rejects it without changing the fields. If the live quote changes the suggested order type during review, paste the signal again to get a fresh review.
-
-Select **Hide signal** to collapse the paste area.
 
 ### Order type suggestion
 

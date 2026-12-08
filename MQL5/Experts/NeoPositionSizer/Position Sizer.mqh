@@ -83,13 +83,31 @@ public:
     virtual bool     IsMinimized() {return m_minimized;}
     string           PanelId() {return m_name;} // For Strategy Tester support.
     // Neo Position Sizer by CoreTrader: signal controls on the Main tab, kept in one block for upstream merges.
-    CButton          m_BtnSignalToggle, m_BtnSignalClipboard;
+    CButton          m_BtnSignalClipboard;
     CLabel           m_LblSignalStatus;
-    bool             SignalPanelExpanded;
+    CLabel           m_LblSignalStatus2; // Second status line, shown only when a message needs it.
+    bool             SignalStatusWrapped;
     void             SetSignalStatus(const string message,const bool error=false)
     {
-        m_LblSignalStatus.Text(message);
-        m_LblSignalStatus.Color(error ? clrTomato : clrDarkGreen);
+        // A chart label never wraps, so a long message goes on two lines that fit the panel; the tooltip has all of it.
+        string font = ObjectGetString(m_chart_id, m_LblSignalStatus.Name(), OBJPROP_FONT);
+        int margin = m_LblSignalStatus.Left() - Left(); // The same space on the right as on the left.
+        int max_width = Right() - m_LblSignalStatus.Left() - margin;
+        string line1 = "", line2 = "";
+        SplitPositionSizerStatus(message, font, NEO_SIGNAL_STATUS_FONT_SIZE, max_width, line1, line2);
+        color clr = (error ? clrTomato : clrDarkGreen);
+        m_LblSignalStatus.Text(line1);
+        m_LblSignalStatus.Color(clr);
+        m_LblSignalStatus2.Text(line2 == "" ? " " : line2); // An empty label text would show as "Label".
+        m_LblSignalStatus2.Color(clr);
+        ObjectSetString(m_chart_id, m_LblSignalStatus.Name(), OBJPROP_TOOLTIP, message);
+        ObjectSetString(m_chart_id, m_LblSignalStatus2.Name(), OBJPROP_TOOLTIP, message);
+        bool wrapped = (line2 != "");
+        if (wrapped == SignalStatusWrapped) return;
+        SignalStatusWrapped = wrapped;
+        if (wrapped && sets.SelectedTab == MainTab && !m_minimized) m_LblSignalStatus2.Show();
+        else m_LblSignalStatus2.Hide();
+        MoveAndResize();
     }
     // Neo Position Sizer by CoreTrader: Telegram "risk"/"lots" replies behave like typing into these fields.
     void             SetRiskPercentFromTelegram(const double risk)
@@ -252,7 +270,6 @@ private:
     void OnChangeChkAskForConfirmation();
     void OnChangeChkCommentAutoSuffix();
     void OnClickBtnTabMain();
-    void OnClickBtnSignalToggle();
     void OnClickBtnSignalClipboard();
     void OnClickBtnTabRisk();
     void OnClickBtnTabMargin();
@@ -350,7 +367,6 @@ ON_EVENT(ON_CHANGE, m_ChkDoNotApplyTakeProfit, OnChangeChkDoNotApplyTakeProfit)
 ON_EVENT(ON_CHANGE, m_ChkAskForConfirmation, OnChangeChkAskForConfirmation)
 ON_EVENT(ON_CHANGE, m_ChkCommentAutoSuffix, OnChangeChkCommentAutoSuffix)
 ON_EVENT(ON_CLICK, m_BtnTabMain, OnClickBtnTabMain)
-ON_EVENT(ON_CLICK, m_BtnSignalToggle, OnClickBtnSignalToggle)
 ON_EVENT(ON_CLICK, m_BtnSignalClipboard, OnClickBtnSignalClipboard)
 ON_EVENT(ON_CLICK, m_BtnTabRisk, OnClickBtnTabRisk)
 ON_EVENT(ON_CLICK, m_BtnTabMargin, OnClickBtnTabMargin)
@@ -373,7 +389,6 @@ CPositionSizeCalculator *TesterPanelPointer = NULL; // Lets the Trading library 
 
 CPositionSizeCalculator::CPositionSizeCalculator(void)
 {
-    SignalPanelExpanded = false;
     UpdateFileName();
     InitVariables();
     OutsideCloseButtonsCorner = CORNER_RIGHT_LOWER;
@@ -961,19 +976,22 @@ bool CPositionSizeCalculator::CreateObjects()
 
     y += element_height + v_spacing;
 
-    // Signal entry expands inside the dashboard and stays separate from the Trade action.
-    if (!ButtonCreate(MainTabList, m_BtnSignalToggle, first_column_start, y, panel_end, y + element_height,
-                      "m_BtnSignalToggle", PositionSizerSignalToggleCaption(SignalPanelExpanded))) return false;
-    y += element_height + v_spacing;
     // MT5 edit boxes hold at most 63 characters, so the signal is read from the clipboard instead.
-    if (!ButtonCreate(MainTabList, m_BtnSignalClipboard, first_column_start, y, panel_end, y + element_height,
-                      "m_BtnSignalClipboard", "Paste from clipboard")) return false;
+    // A compact button, styled like Costs >>, with its status line below; separate from the Trade action.
+    int signal_button_width = (int)MathRound(120 * m_DPIScale);
+    if (!ButtonCreate(MainTabList, m_BtnSignalClipboard, first_column_start, y + v_spacing / 2, first_column_start + signal_button_width, y + element_height - v_spacing / 2,
+                      "m_BtnSignalClipboard", "Paste from clipboard", "Load a signal copied to the Windows clipboard")) return false;
+    m_BtnSignalClipboard.FontSize(8);
     y += element_height + v_spacing;
     if (!LabelCreate(MainTabList, m_LblSignalStatus, first_column_start, y, panel_end, y + element_height,
                      "m_LblSignalStatus", "Copy a signal, then press Paste from clipboard.")) return false;
-    m_LblSignalStatus.FontSize(8);
-    m_BtnSignalClipboard.Hide();
-    m_LblSignalStatus.Hide();
+    m_LblSignalStatus.FontSize(NEO_SIGNAL_STATUS_FONT_SIZE);
+    // Second status line: ShowMain shows it only while a message needs it.
+    if (!LabelCreate(MainTabList, m_LblSignalStatus2, first_column_start, y, panel_end, y + element_height,
+                     "m_LblSignalStatus2", " ")) return false;
+    m_LblSignalStatus2.FontSize(NEO_SIGNAL_STATUS_FONT_SIZE);
+    m_LblSignalStatus2.Hide();
+    SignalStatusWrapped = false;
     y += element_height + v_spacing;
 
     // EarnForex URL
@@ -2073,13 +2091,14 @@ void CPositionSizeCalculator::MoveAndResize()
     if (sets.SelectedTab == MainTab)
     {
         int signal_row = ref_point + col_height;
-        m_BtnSignalToggle.Move(m_BtnSignalToggle.Left(), signal_row);
-        ref_point = signal_row;
-        if (SignalPanelExpanded)
+        m_BtnSignalClipboard.Move(m_BtnSignalClipboard.Left(), signal_row + v_spacing / 2);
+        m_LblSignalStatus.Move(m_LblSignalStatus.Left(), signal_row + col_height);
+        ref_point = signal_row + col_height;
+        if (SignalStatusWrapped)
         {
-            m_BtnSignalClipboard.Move(first_column_start, ref_point + col_height);
-            m_LblSignalStatus.Move(first_column_start, ref_point + 2 * col_height);
-            ref_point += 2 * col_height;
+            int status_line_height = (int)MathRound(12 * m_DPIScale); // Small-font lines, set as one paragraph.
+            m_LblSignalStatus2.Move(m_LblSignalStatus2.Left(), ref_point + status_line_height);
+            ref_point += status_line_height;
         }
     }
     m_LblURL.Move(m_LblURL.Left(), ref_point + col_height);
@@ -2881,18 +2900,10 @@ void CPositionSizeCalculator::ShowMain()
         m_LblPointValue.Show();
         m_EdtPointValue.Show();
     }
-    m_BtnSignalToggle.Show();
-    m_BtnSignalToggle.Text(PositionSizerSignalToggleCaption(SignalPanelExpanded));
-    if (SignalPanelExpanded)
-    {
-        m_BtnSignalClipboard.Show();
-        m_LblSignalStatus.Show();
-    }
-    else
-    {
-        m_BtnSignalClipboard.Hide();
-        m_LblSignalStatus.Hide();
-    }
+    m_BtnSignalClipboard.Show();
+    m_LblSignalStatus.Show();
+    if (SignalStatusWrapped) m_LblSignalStatus2.Show();
+    else m_LblSignalStatus2.Hide();
     m_LblURL.Show();
 }
 
@@ -3252,24 +3263,6 @@ void CPositionSizeCalculator::ProcessTPChange(const bool tp_button_click)
 //|                   EVENTS                   |
 //|                                            |
 //+--------------------------------------------+
-void CPositionSizeCalculator::OnClickBtnSignalToggle()
-{
-    SignalPanelExpanded = !SignalPanelExpanded;
-    m_BtnSignalToggle.Text(PositionSizerSignalToggleCaption(SignalPanelExpanded));
-    if (SignalPanelExpanded)
-    {
-        m_BtnSignalClipboard.Show();
-        m_LblSignalStatus.Show();
-    }
-    else
-    {
-        m_BtnSignalClipboard.Hide();
-        m_LblSignalStatus.Hide();
-    }
-    MoveAndResize();
-    ChartRedraw();
-}
-
 void CPositionSizeCalculator::OnClickBtnSignalClipboard()
 {
     string text = "", error = "";

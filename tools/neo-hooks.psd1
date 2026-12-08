@@ -54,18 +54,19 @@
 
         # Position Sizer.mqh
         @{ File = 'Position Sizer.mqh'; Name = 'credit header'; Text = '//|          Neo Position Sizer: modified by CoreTrader, based on    |' }
-        @{ File = 'Position Sizer.mqh'; Name = 'signal controls'; Text = 'CButton          m_BtnSignalToggle, m_BtnSignalClipboard;' }
+        @{ File = 'Position Sizer.mqh'; Name = 'signal controls'; Text = 'CButton          m_BtnSignalClipboard;' }
         @{ File = 'Position Sizer.mqh'; Name = 'signal status label'; Text = 'CLabel           m_LblSignalStatus;' }
+        @{ File = 'Position Sizer.mqh'; Name = 'second status line'; Text = 'CLabel           m_LblSignalStatus2;' }
+        @{ File = 'Position Sizer.mqh'; Name = 'status wraps to fit the panel'; Text = 'SplitPositionSizerStatus(message, font, NEO_SIGNAL_STATUS_FONT_SIZE, max_width, line1, line2);' }
+        @{ File = 'Position Sizer.mqh'; Name = 'second status line laid out'; Function = 'MoveAndResize'; Text = 'm_LblSignalStatus2.Move(' }
+        @{ File = 'Position Sizer.mqh'; Name = 'second status line shown on Main tab'; Function = 'ShowMain'; Text = 'if (SignalStatusWrapped) m_LblSignalStatus2.Show();' }
         @{ File = 'Position Sizer.mqh'; Name = 'signal status setter'; Text = 'void             SetSignalStatus(const string message,const bool error=false)' }
         @{ File = 'Position Sizer.mqh'; Name = 'Telegram risk setter'; Text = 'void             SetRiskPercentFromTelegram(const double risk)' }
         @{ File = 'Position Sizer.mqh'; Name = 'Telegram lots setter'; Text = 'void             SetPositionSizeFromTelegram(const double lots)' }
-        @{ File = 'Position Sizer.mqh'; Name = 'signal toggle event'; Text = 'ON_EVENT(ON_CLICK, m_BtnSignalToggle, OnClickBtnSignalToggle)' }
         @{ File = 'Position Sizer.mqh'; Name = 'paste event'; Text = 'ON_EVENT(ON_CLICK, m_BtnSignalClipboard, OnClickBtnSignalClipboard)' }
-        @{ File = 'Position Sizer.mqh'; Name = 'signal panel starts closed'; Text = 'SignalPanelExpanded = false;' }
         @{ File = 'Position Sizer.mqh'; Name = 'paste button created'; Function = 'CreateObjects'; Text = '"m_BtnSignalClipboard", "Paste from clipboard"' }
         @{ File = 'Position Sizer.mqh'; Name = 'signal rows laid out'; Function = 'MoveAndResize'; Text = 'int signal_row = ref_point + col_height;' }
-        @{ File = 'Position Sizer.mqh'; Name = 'signal rows shown on Main tab'; Function = 'ShowMain'; Text = 'm_BtnSignalToggle.Show();' }
-        @{ File = 'Position Sizer.mqh'; Name = 'signal toggle handler'; Function = 'OnClickBtnSignalToggle'; Text = 'SignalPanelExpanded = !SignalPanelExpanded;' }
+        @{ File = 'Position Sizer.mqh'; Name = 'signal rows shown on Main tab'; Function = 'ShowMain'; Text = 'm_BtnSignalClipboard.Show();' }
         @{ File = 'Position Sizer.mqh'; Name = 'paste handler'; Function = 'OnClickBtnSignalClipboard'; Text = 'ApplyPositionSizerSignalText(text, "clipboard");' }
 
         # Defines.mqh

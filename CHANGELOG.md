@@ -11,6 +11,7 @@ Neo Position Sizer releases by CoreTrader. For changes in the upstream Position 
 
 ### Changed
 - Neo's hooks in upstream files are grouped so upstream releases merge without conflicts: one block after `#define VERSION` in `NeoPositionSizer.mq5` (the new `NeoSignals.mqh` holds the signal includes), and one block in the panel class in `Position Sizer.mqh`. Neo behaves the same.
+- **Paste from clipboard** is now the only signal control on the panel: the **Paste signal** / **Hide signal** button is gone, and the clipboard button and its status line are always shown on the Main tab. The button is smaller, and it stays inside the panel wherever the panel is placed on the chart (it could appear outside it before). A status message too long for one line, such as a rejected signal with the expected format, wraps onto a second line instead of running past the panel edge; hover over it to see the whole message. The status line uses a slightly smaller font, and a rejected signal shows only the reason, such as `Use: BUY SYMB @ entry | SL: price | TP: Price1, Price2, ...`, which fits on one line; Telegram replies still start with "Signal rejected:". The panel self-test checks the button, the wrapping and that the format hint fits on one line (29 checks).
 
 ## Neo 1.1 (2026-12-07)
 
