@@ -94,7 +94,7 @@ public:
         int margin = m_LblSignalStatus.Left() - Left(); // The same space on the right as on the left.
         int max_width = Right() - m_LblSignalStatus.Left() - margin;
         string line1 = "", line2 = "";
-        SplitPositionSizerStatus(message, font, NEO_SIGNAL_STATUS_FONT_SIZE, m_DPIScale, max_width, line1, line2);
+        SplitPositionSizerStatus(message, font, NEO_SIGNAL_STATUS_FONT_SIZE, max_width, line1, line2);
         color clr = (error ? clrTomato : clrDarkGreen);
         m_LblSignalStatus.Text(line1);
         m_LblSignalStatus.Color(clr);

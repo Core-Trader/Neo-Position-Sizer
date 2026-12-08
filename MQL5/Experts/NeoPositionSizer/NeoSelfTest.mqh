@@ -130,10 +130,9 @@ void NeoRunSelfTest()
     string rejected="Format: BUY SYMBOL @ entry | SL: price | TP: price, price... (a long status, as a rejection with a reason)";
     ExtDialog.SetSignalStatus(rejected,true);
     string font=ObjectGetString(ChartID(),ExtDialog.m_LblSignalStatus.Name(),OBJPROP_FONT);
-    double dpi_scale=TerminalInfoInteger(TERMINAL_SCREEN_DPI)/96.0; // As the panel computes it.
     string line1=ExtDialog.m_LblSignalStatus.Text(), line2=ExtDialog.m_LblSignalStatus2.Text();
-    int line_right=ExtDialog.m_LblSignalStatus.Left()+MathMax(PositionSizerTextWidth(line1,font,NEO_SIGNAL_STATUS_FONT_SIZE,dpi_scale),
-                                                              PositionSizerTextWidth(line2,font,NEO_SIGNAL_STATUS_FONT_SIZE,dpi_scale));
+    int line_right=ExtDialog.m_LblSignalStatus.Left()+MathMax(PositionSizerTextWidth(line1,font,NEO_SIGNAL_STATUS_FONT_SIZE),
+                                                              PositionSizerTextWidth(line2,font,NEO_SIGNAL_STATUS_FONT_SIZE));
     NeoSelfCheck(ExtDialog.SignalStatusWrapped && line1+" "+line2==rejected && line_right<=ExtDialog.Right() &&
                  ExtDialog.m_LblSignalStatus2.Top()>ExtDialog.m_LblSignalStatus.Top() &&
                  (ExtDialog.IsMinimized() || ExtDialog.Height()>height_before),

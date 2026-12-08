@@ -57,7 +57,7 @@
         @{ File = 'Position Sizer.mqh'; Name = 'signal controls'; Text = 'CButton          m_BtnSignalClipboard;' }
         @{ File = 'Position Sizer.mqh'; Name = 'signal status label'; Text = 'CLabel           m_LblSignalStatus;' }
         @{ File = 'Position Sizer.mqh'; Name = 'second status line'; Text = 'CLabel           m_LblSignalStatus2;' }
-        @{ File = 'Position Sizer.mqh'; Name = 'status wraps to fit the panel'; Text = 'SplitPositionSizerStatus(message, font, NEO_SIGNAL_STATUS_FONT_SIZE, m_DPIScale, max_width, line1, line2);' }
+        @{ File = 'Position Sizer.mqh'; Name = 'status wraps to fit the panel'; Text = 'SplitPositionSizerStatus(message, font, NEO_SIGNAL_STATUS_FONT_SIZE, max_width, line1, line2);' }
         @{ File = 'Position Sizer.mqh'; Name = 'second status line laid out'; Function = 'MoveAndResize'; Text = 'm_LblSignalStatus2.Move(' }
         @{ File = 'Position Sizer.mqh'; Name = 'second status line shown on Main tab'; Function = 'ShowMain'; Text = 'if (SignalStatusWrapped) m_LblSignalStatus2.Show();' }
         @{ File = 'Position Sizer.mqh'; Name = 'signal status setter'; Text = 'void             SetSignalStatus(const string message,const bool error=false)' }
