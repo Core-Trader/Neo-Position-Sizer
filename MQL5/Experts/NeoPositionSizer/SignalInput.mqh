@@ -53,7 +53,7 @@ bool ParsePositionSizerSignal(const string source,PositionSizerSignal &signal,st
   {
    ZeroMemory(signal); error="";
    string sections[]; int section_count=StringSplit(source,'|',sections);
-   if(section_count!=3) { error="Format: BUY SYMBOL @ entry | SL: price | TP: price, price..."; return false; }
+   if(section_count!=3) { error="Use: BUY SYMB @ entry | SL: price | TP: Price1, Price2, ..."; return false; }
    string head=sections[0]; StringTrimLeft(head); StringTrimRight(head);
    StringReplace(head,"@"," @ ");
    string parts[]; ushort space=' '; int part_count=StringSplit(head,space,parts);

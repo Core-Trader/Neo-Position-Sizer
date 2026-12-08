@@ -141,6 +141,13 @@ void NeoRunSelfTest()
     ExtDialog.SetSignalStatus("Signal loaded.");
     NeoSelfCheck(!ExtDialog.SignalStatusWrapped && (ExtDialog.IsMinimized() || ExtDialog.Height()==height_before),
                  "short status goes back to one line");
+    // The format hint, the most common rejection, fits on one line.
+    PositionSizerSignal not_a_signal; string format_error="";
+    ParsePositionSizerSignal("hello there",not_a_signal,format_error);
+    ExtDialog.SetSignalStatus(format_error,true);
+    NeoSelfCheck(StringFind(format_error,"Use: BUY SYMB @ entry")==0 && !ExtDialog.SignalStatusWrapped &&
+                 ExtDialog.m_LblSignalStatus.Text()==format_error,"format hint fits on one status line: "+format_error);
+    ExtDialog.SetSignalStatus("Signal loaded.");
     NeoSelfCheck(OrdersTotal()==orders_before && PositionsTotal()==positions_before,"no order or position was placed");
 
     PrintFormat("NEO_SELF_TEST passed=%d failed=%d",NeoSelfTestPassed,NeoSelfTestFailed);
